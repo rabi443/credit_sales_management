@@ -20,7 +20,6 @@
         </button>
     </div>
 
-
     {{-- FLASH MESSAGES --}}
     @if(session('success'))
         <div class="rounded-lg bg-green-100 border border-green-300 text-green-800 px-4 py-3">
@@ -41,7 +40,6 @@
             @endforeach
         </div>
     @endif
-
 
     {{-- SUMMARY --}}
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -69,7 +67,6 @@
 
     </div>
 
-
     {{-- SEARCH --}}
     <div class="bg-white rounded-xl shadow-sm border p-4">
 
@@ -81,7 +78,7 @@
                 type="text"
                 name="search"
                 value="{{ $search }}"
-                placeholder="Search product name or SKU..."
+                placeholder="Search product name, SKU or category..."
                 class="w-full border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
 
             <button type="submit"
@@ -98,7 +95,6 @@
 
     </div>
 
-
     {{-- PRODUCTS TABLE --}}
     <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
 
@@ -114,6 +110,7 @@
                     <tr>
                         <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Image</th>
                         <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Product Name</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Category</th>
                         <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">SKU</th>
                         <th class="px-5 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Purchase Price</th>
                         <th class="px-5 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Selling Price</th>
@@ -147,7 +144,6 @@
 
                             </td>
 
-
                             {{-- NAME --}}
                             <td class="px-5 py-4">
                                 <div class="font-medium text-gray-800">
@@ -155,24 +151,31 @@
                                 </div>
                             </td>
 
+                            {{-- CATEGORY --}}
+                            <td class="px-5 py-4 text-sm">
+                                @if($product->category)
+                                    <span class="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold">
+                                        {{ $product->category->name }}
+                                    </span>
+                                @else
+                                    <span class="text-gray-400">Uncategorized</span>
+                                @endif
+                            </td>
 
                             {{-- SKU --}}
                             <td class="px-5 py-4 text-sm text-gray-600">
                                 {{ $product->sku ?: '-' }}
                             </td>
 
-
                             {{-- PURCHASE PRICE --}}
                             <td class="px-5 py-4 text-sm text-right text-gray-700">
                                 Rs. {{ number_format((float) $product->purchase_price, 2) }}
                             </td>
 
-
                             {{-- SELLING PRICE --}}
                             <td class="px-5 py-4 text-sm text-right font-medium text-gray-800">
                                 Rs. {{ number_format((float) $product->selling_price, 2) }}
                             </td>
-
 
                             {{-- STOCK --}}
                             <td class="px-5 py-4 text-center">
@@ -181,7 +184,6 @@
                                 </span>
                                 <span class="text-xs text-gray-500">PCS</span>
                             </td>
-
 
                             {{-- STATUS --}}
                             <td class="px-5 py-4 text-center">
@@ -197,7 +199,6 @@
                                 @endif
 
                             </td>
-
 
                             {{-- ACTIONS --}}
                             <td class="px-5 py-4">
@@ -242,7 +243,7 @@
                     @empty
 
                         <tr>
-                            <td colspan="8" class="px-5 py-12 text-center">
+                            <td colspan="9" class="px-5 py-12 text-center">
 
                                 <div class="text-gray-400 text-4xl mb-3">📦</div>
 
@@ -264,7 +265,6 @@
             </table>
 
         </div>
-
 
         {{-- PAGINATION --}}
         @if($products->hasPages())
@@ -297,7 +297,6 @@
             </button>
 
         </div>
-
 
         <form id="productForm"
               method="POST"
@@ -345,7 +344,6 @@
 
             </div>
 
-
             {{-- NAME AND SKU --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
@@ -380,6 +378,33 @@
 
             </div>
 
+            {{-- CATEGORY --}}
+            <div>
+
+                <label class="block text-sm font-medium mb-1">
+                    Product Category
+                </label>
+
+                <select
+                    name="category_id"
+                    id="productCategory"
+                    class="w-full border rounded-lg p-2.5">
+
+                    <option value="">Select Category (Optional)</option>
+
+                    @foreach($categories as $category)
+                        <option value="{{ $category->id }}">
+                            {{ $category->name }}
+                        </option>
+                    @endforeach
+
+                </select>
+
+                <p class="text-xs text-gray-500 mt-1">
+                    Select the category to which this product belongs.
+                </p>
+
+            </div>
 
             {{-- UNIT --}}
             <div>
@@ -406,7 +431,6 @@
                 </select>
 
             </div>
-
 
             {{-- PRICES --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -445,7 +469,6 @@
 
             </div>
 
-
             {{-- STOCK --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
@@ -482,7 +505,6 @@
                 </div>
 
             </div>
-
 
             {{-- BUTTONS --}}
             <div class="flex justify-end gap-3 pt-4 border-t">
@@ -554,6 +576,11 @@
                 </div>
 
                 <div class="bg-gray-50 rounded-lg p-3">
+                    <p class="text-xs text-gray-500">Category</p>
+                    <p id="viewProductCategory" class="font-semibold"></p>
+                </div>
+
+                <div class="bg-gray-50 rounded-lg p-3">
                     <p class="text-xs text-gray-500">Unit</p>
                     <p id="viewProductUnit" class="font-semibold"></p>
                 </div>
@@ -617,10 +644,7 @@ const productStoreUrl = @json(route('credits.products.store'));
 const productShowBaseUrl = @json(url('/credits/products'));
 
 
-// ======================================
 // ADD PRODUCT MODAL
-// ======================================
-
 function openAddModal() {
 
     const form = document.getElementById('productForm');
@@ -644,10 +668,7 @@ function openAddModal() {
 }
 
 
-// ======================================
 // EDIT PRODUCT MODAL
-// ======================================
-
 function openEditModal(product) {
 
     const form = document.getElementById('productForm');
@@ -666,15 +687,37 @@ function openEditModal(product) {
 
     document.getElementById('productSku').value = product.sku || '';
 
+    // Set category
+    const categorySelect = document.getElementById('productCategory');
+
+    const categoryId = product.category_id ? String(product.category_id) : '';
+
+    // If this product belongs to a category not currently in the active list,
+    // add its existing category so editing does not accidentally clear it.
+    if (
+        categoryId &&
+        !Array.from(categorySelect.options).some(option => option.value === categoryId) &&
+        product.category
+    ) {
+        const option = new Option(
+            product.category.name + ' (Inactive)',
+            categoryId
+        );
+
+        categorySelect.add(option);
+    }
+
+    categorySelect.value = categoryId;
+
     document.getElementById('productUnit').value = product.unit || 'pcs';
 
-    document.getElementById('productPurchasePrice').value = product.purchase_price || 0;
+    document.getElementById('productPurchasePrice').value = product.purchase_price ?? 0;
 
-    document.getElementById('productSellingPrice').value = product.selling_price || 0;
+    document.getElementById('productSellingPrice').value = product.selling_price ?? 0;
 
-    document.getElementById('productStock').value = product.stock || 0;
+    document.getElementById('productStock').value = product.stock ?? 0;
 
-    document.getElementById('productLowStock').value = product.low_stock || 0;
+    document.getElementById('productLowStock').value = product.low_stock ?? 0;
 
     const preview = document.getElementById('productImagePreview');
 
@@ -704,10 +747,7 @@ function closeProductModal() {
 }
 
 
-// ======================================
 // IMAGE PREVIEW BEFORE UPLOAD
-// ======================================
-
 document.getElementById('productImage').addEventListener('change', function () {
 
     const file = this.files[0];
@@ -749,10 +789,7 @@ document.getElementById('productImage').addEventListener('change', function () {
 });
 
 
-// ======================================
 // VIEW PRODUCT
-// ======================================
-
 async function viewProduct(id) {
 
     try {
@@ -772,6 +809,9 @@ async function viewProduct(id) {
         document.getElementById('viewProductName').textContent = product.name;
 
         document.getElementById('viewProductSku').textContent = product.sku || '-';
+
+        document.getElementById('viewProductCategory').textContent =
+            product.category_name || 'Uncategorized';
 
         document.getElementById('viewProductUnit').textContent = product.unit;
 
@@ -833,10 +873,7 @@ function closeViewModal() {
 }
 
 
-// ======================================
 // IMAGE LIGHTBOX
-// ======================================
-
 function openImageViewer(src) {
 
     if (!src) return;
@@ -857,10 +894,7 @@ function closeImageViewer() {
 }
 
 
-// ======================================
 // CLOSE MODALS WITH ESCAPE KEY
-// ======================================
-
 document.addEventListener('keydown', function (event) {
 
     if (event.key === 'Escape') {
@@ -876,10 +910,7 @@ document.addEventListener('keydown', function (event) {
 });
 
 
-// ======================================
 // SUBMIT BUTTON PROTECTION
-// ======================================
-
 document.getElementById('productForm').addEventListener('submit', function () {
 
     const button = document.getElementById('saveProductButton');
