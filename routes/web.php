@@ -19,6 +19,7 @@ use App\Http\Controllers\TemporarySaleController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\TemporaryPurchaseController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\CategoryController;
 
 
 // ==========================================
@@ -128,6 +129,23 @@ Route::middleware('auth')
 
         Route::get('/payments/{payment}', [CreditPaymentController::class, 'show'])
             ->name('payments.show');
+
+
+        // Category Management
+        Route::get('/categories', [CategoryController::class, 'index'])
+            ->name('categories.index');
+
+        Route::post('/categories', [CategoryController::class, 'store'])
+            ->name('categories.store');
+
+        Route::get('/categories/{category}/edit', [CategoryController::class, 'edit'])
+            ->name('categories.edit');
+
+        Route::put('/categories/{category}', [CategoryController::class, 'update'])
+            ->name('categories.update');
+
+        Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])
+            ->name('categories.destroy');
 
 
         // ======================================

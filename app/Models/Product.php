@@ -9,13 +9,14 @@ class Product extends Model
 {
     protected $fillable = [
         'name',
-        'image_path',
         'sku',
         'unit',
         'purchase_price',
         'selling_price',
         'stock',
         'low_stock',
+        'image_path',
+        'category_id',
     ];
 
     protected function casts(): array
@@ -31,5 +32,10 @@ class Product extends Model
     public function purchaseItems(): HasMany
     {
         return $this->hasMany(PurchaseItem::class);
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(Category::class);
     }
 }

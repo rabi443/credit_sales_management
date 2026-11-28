@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -16,12 +17,15 @@ class ProductController extends Controller
     {
         $search = $request->input('search');
 
-        $query = Product::query();
+        $query = Product::with('category');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('sku', 'like', "%{$search}%");
+                    ->orWhere('sku', 'like', "%{$search}%")
+                    ->orWhereHas('category', function ($categoryQuery) use ($search) {
+                        $categoryQuery->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -29,6 +33,10 @@ class ProductController extends Controller
             ->latest()
             ->paginate(15)
             ->withQueryString();
+
+        $categories = Category::where('is_active', true)
+            ->orderBy('name')
+            ->get();
 
         $totalProducts = Product::count();
 
@@ -42,10 +50,10 @@ class ProductController extends Controller
             'products',
             'search',
             'totalProducts',
-            'lowStockProducts'
+            'lowStockProducts',
+            'categories'
         ));
     }
-
 
     /**
      * Store a new product.
@@ -60,6 +68,12 @@ class ProductController extends Controller
                 'string',
                 'max:255',
                 'unique:products,sku',
+            ],
+
+            'category_id' => [
+                'nullable',
+                'integer',
+                'exists:categories,id',
             ],
 
             'unit' => [
@@ -94,21 +108,25 @@ class ProductController extends Controller
             ->with('success', 'Product added successfully.');
     }
 
-
     /**
      * Return product details for the View modal.
      */
     public function show(Product $product)
     {
+        $product->load('category');
+
         return response()->json([
             'id' => $product->id,
             'name' => $product->name,
             'sku' => $product->sku,
+            'category_id' => $product->category_id,
+            'category_name' => $product->category?->name,
             'unit' => $product->unit,
             'purchase_price' => (float) $product->purchase_price,
             'selling_price' => (float) $product->selling_price,
             'stock' => (float) $product->stock,
             'low_stock' => (float) $product->low_stock,
+            'image_path' => $product->image_path,
             'image_url' => $product->image_path
                 ? asset('storage/' . $product->image_path)
                 : null,
@@ -116,7 +134,6 @@ class ProductController extends Controller
             'updated_at' => $product->updated_at?->format('Y-m-d H:i'),
         ]);
     }
-
 
     /**
      * Update an existing product.
@@ -131,6 +148,12 @@ class ProductController extends Controller
                 'string',
                 'max:255',
                 Rule::unique('products', 'sku')->ignore($product->id),
+            ],
+
+            'category_id' => [
+                'nullable',
+                'integer',
+                'exists:categories,id',
             ],
 
             'unit' => [
@@ -152,8 +175,6 @@ class ProductController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-
-            // Remove previous image.
             if ($product->image_path) {
                 Storage::disk('public')->delete($product->image_path);
             }
@@ -174,13 +195,11 @@ class ProductController extends Controller
             ->with('success', 'Product updated successfully.');
     }
 
-
     /**
      * Delete a product.
      */
     public function destroy(Product $product)
     {
-        // Protect purchase history from being affected.
         if ($product->purchaseItems()->exists()) {
             return redirect()
                 ->route('credits.products.index')
