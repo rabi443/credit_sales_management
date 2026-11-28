@@ -5,23 +5,10 @@
 <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
 
     {{-- BACK BUTTON --}}
-    <a href="{{ route('customer.products.index') }}"
+    <a href="{{ route('customer.products.index', request()->only('category', 'search')) }}"
        class="inline-flex items-center gap-2 text-indigo-600 hover:text-indigo-800 font-semibold">
         ← Back to Products
     </a>
-
-    {{-- MESSAGES --}}
-    @if(session('success'))
-        <div class="bg-green-100 border border-green-200 text-green-700 p-3 rounded-lg">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="bg-red-100 border border-red-200 text-red-700 p-3 rounded-lg">
-            {{ session('error') }}
-        </div>
-    @endif
 
     {{-- VALIDATION ERRORS --}}
     @if($errors->any())
@@ -69,6 +56,23 @@
             {{-- PRODUCT INFORMATION --}}
             <div class="space-y-5">
 
+                {{-- CATEGORY --}}
+                <div>
+                    @if($product->category)
+                        <a href="{{ route('customer.products.index', ['category' => $product->category_id]) }}"
+                           class="inline-flex items-center gap-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-lg text-sm font-semibold transition">
+
+                            📂 {{ $product->category->name }}
+
+                        </a>
+                    @else
+                        <span class="inline-block bg-gray-100 text-gray-500 px-3 py-1.5 rounded-lg text-sm">
+                            Uncategorized
+                        </span>
+                    @endif
+                </div>
+
+
                 {{-- NAME AND SKU --}}
                 <div>
                     <h1 class="text-3xl font-bold text-gray-800">
@@ -107,44 +111,20 @@
                         @if($product->stock > 0)
 
                             <span class="text-green-600 font-semibold">
+                                <span class="inline-block w-2 h-2 bg-green-500 rounded-full mr-1"></span>
                                 In Stock
                             </span>
 
                         @else
 
                             <span class="text-red-600 font-semibold">
+                                <span class="inline-block w-2 h-2 bg-red-500 rounded-full mr-1"></span>
                                 Out of Stock
                             </span>
 
                         @endif
 
                     </div>
-
-
-                    {{-- <div class="flex justify-between text-sm">
-
-                        <span class="text-gray-500">
-                            Available Quantity
-                        </span>
-
-                        <span class="font-semibold text-gray-800">
-                            {{ $product->stock }} {{ $product->unit }}
-                        </span>
-
-                    </div> --}}
-
-
-                    {{-- <div class="flex justify-between text-sm">
-
-                        <span class="text-gray-500">
-                            Unit
-                        </span>
-
-                        <span class="font-semibold text-gray-800">
-                            {{ $product->unit }}
-                        </span>
-
-                    </div> --}}
 
                 </div>
 
@@ -166,7 +146,7 @@
 
                             <input type="number"
                                    name="quantity"
-                                   value="1"
+                                   value="{{ old('quantity', 1) }}"
                                    min="1"
                                    max="{{ (int) $product->stock }}"
                                    required
@@ -210,7 +190,7 @@
 
 
                 {{-- CONTINUE SHOPPING --}}
-                <a href="{{ route('customer.products.index') }}"
+                <a href="{{ route('customer.products.index', request()->only('category', 'search')) }}"
                    class="block text-center bg-gray-100 hover:bg-gray-200 py-3 rounded-xl font-semibold text-gray-700 transition">
 
                     Continue Shopping

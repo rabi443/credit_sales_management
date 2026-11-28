@@ -2,35 +2,42 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\PurchaseImage;
+use App\Models\PurchaseItem;
 use App\Models\TemporaryPurchase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class TemporaryPurchaseController extends Controller
 {
-    /**
-     * Display purchase page and all temporary bills.
-     */
     public function index()
     {
-        $products = Product::orderBy('name')->get();
+        $products = Product::with('category')->orderBy('name')->get();
 
-        $temporaryPurchases = TemporaryPurchase::with('items', 'images')
-            ->latest()
+        $categories = Category::where('is_active', true)
+            ->orderBy('name')
             ->get();
+
+        $temporaryPurchases = TemporaryPurchase::with([
+            'items.category',
+            'images',
+        ])->latest()->get();
+
+        $purchaseItems = [];
 
         return view('credits.purchases.create', compact(
             'products',
-            'temporaryPurchases'
+            'categories',
+            'temporaryPurchases',
+            'purchaseItems'
         ));
     }
 
-
-    /**
-     * Start a new temporary purchase bill.
-     */
     public function startDraft(Request $request)
     {
         $validated = $request->validate([
@@ -41,29 +48,31 @@ class TemporaryPurchaseController extends Controller
         ]);
 
         $purchase = DB::transaction(function () use ($validated) {
-
             $sequence = DB::table('purchase_sequences')
-                ->where('id', 1)
                 ->lockForUpdate()
                 ->first();
 
             if (!$sequence) {
-                throw new \RuntimeException(
-                    'Purchase sequence record not found.'
-                );
-            }
-
-            $nextNumber = $sequence->last_number + 1;
-
-            DB::table('purchase_sequences')
-                ->where('id', 1)
-                ->update([
-                    'last_number' => $nextNumber,
+                DB::table('purchase_sequences')->insert([
+                    'last_number' => 1,
+                    'created_at' => now(),
                     'updated_at' => now(),
                 ]);
 
+                $purchaseNumber = 1;
+            } else {
+                $purchaseNumber = $sequence->last_number + 1;
+
+                DB::table('purchase_sequences')
+                    ->where('id', $sequence->id)
+                    ->update([
+                        'last_number' => $purchaseNumber,
+                        'updated_at' => now(),
+                    ]);
+            }
+
             return TemporaryPurchase::create([
-                'purchase_number' => $nextNumber,
+                'purchase_number' => $purchaseNumber,
                 'supplier_name' => $validated['supplier_name'],
                 'invoice_no' => $validated['invoice_no'] ?? null,
                 'purchase_date' => $validated['purchase_date'],
@@ -79,53 +88,41 @@ class TemporaryPurchaseController extends Controller
                 'id' => $purchase->id,
                 'purchase_number' => $purchase->purchase_number,
                 'supplier_name' => $purchase->supplier_name,
-                'total_amount' => $purchase->total_amount,
+                'purchase_date' => $purchase->purchase_date->format('Y-m-d'),
+                'total_amount' => (float) $purchase->total_amount,
             ],
         ]);
     }
 
-
-    /**
-     * Add a product to a temporary purchase using AJAX.
-     */
     public function addItem(Request $request, $purchaseId)
     {
         $validated = $request->validate([
             'product_id' => ['nullable', 'exists:products,id'],
+            'category_id' => ['required', 'exists:categories,id'],
             'product_name' => ['required', 'string', 'max:255'],
             'quantity' => ['required', 'numeric', 'gt:0'],
-            'unit' => [
-                'required',
-                'in:pcs,carton,box,pack,jar,set,mala,poka'
-            ],
+            'unit' => ['required', 'in:pcs,carton,box,pack,jar,set,mala,poka'],
             'pieces_per_pack' => ['required', 'numeric', 'gt:0'],
             'unit_price' => ['required', 'numeric', 'gte:0'],
         ]);
 
         $purchase = TemporaryPurchase::findOrFail($purchaseId);
 
-        $product = null;
-
-        if (!empty($validated['product_id'])) {
-            $product = Product::findOrFail($validated['product_id']);
-        }
+        $product = !empty($validated['product_id'])
+            ? Product::findOrFail($validated['product_id'])
+            : null;
 
         $productName = $product
             ? $product->name
             : $validated['product_name'];
 
         $quantity = (float) $validated['quantity'];
-
         $piecesPerPack = $validated['unit'] === 'pcs'
             ? 1
             : (float) $validated['pieces_per_pack'];
 
         $unitPrice = (float) $validated['unit_price'];
-
-        // Convert cartons, boxes, packs, etc. into individual pieces.
         $stockQuantity = $quantity * $piecesPerPack;
-
-        // Total purchase amount.
         $totalPrice = $quantity * $unitPrice;
 
         $item = DB::transaction(function () use (
@@ -139,9 +136,9 @@ class TemporaryPurchaseController extends Controller
             $unitPrice,
             $totalPrice
         ) {
-
             $item = $purchase->items()->create([
                 'product_id' => $product?->id,
+                'category_id' => $validated['category_id'],
                 'product_name' => $productName,
                 'quantity' => $quantity,
                 'unit' => $validated['unit'],
@@ -151,80 +148,46 @@ class TemporaryPurchaseController extends Controller
                 'total_price' => $totalPrice,
             ]);
 
-            $purchase->total_amount = $purchase->items()
-                ->sum('total_price');
-
+            $purchase->total_amount = $purchase->items()->sum('total_price');
             $purchase->save();
 
-            return $item;
+            return $item->load('category');
         });
 
         return response()->json([
             'success' => true,
             'message' => 'Product added successfully.',
-            'item' => [
-                'id' => $item->id,
-                'product_name' => $item->product_name,
-                'quantity' => (float) $item->quantity,
-                'unit' => $item->unit,
-                'pieces_per_pack' => (float) $item->pieces_per_pack,
-                'stock_quantity' => (float) $item->stock_quantity,
-                'unit_price' => (float) $item->unit_price,
-                'total_price' => (float) $item->total_price,
-            ],
+            'item' => $this->formatItem($item),
             'total_amount' => (float) $purchase->fresh()->total_amount,
         ]);
     }
 
-
-    /**
-     * Update a temporary purchase item using AJAX.
-     */
     public function updateItem(Request $request, $purchaseId, $itemId)
     {
         $validated = $request->validate([
-            'product_id' => ['nullable', 'exists:products,id'],
+            'category_id' => ['required', 'exists:categories,id'],
             'product_name' => ['required', 'string', 'max:255'],
             'quantity' => ['required', 'numeric', 'gt:0'],
-            'unit' => [
-                'required',
-                'in:pcs,carton,box,pack,jar,set,mala,poka'
-            ],
+            'unit' => ['required', 'in:pcs,carton,box,pack,jar,set,mala,poka'],
             'pieces_per_pack' => ['required', 'numeric', 'gt:0'],
             'unit_price' => ['required', 'numeric', 'gte:0'],
         ]);
 
         $purchase = TemporaryPurchase::findOrFail($purchaseId);
-
         $item = $purchase->items()->findOrFail($itemId);
 
-        $product = null;
-
-        if (!empty($validated['product_id'])) {
-            $product = Product::findOrFail($validated['product_id']);
-        }
-
-        $productName = $product
-            ? $product->name
-            : $validated['product_name'];
-
         $quantity = (float) $validated['quantity'];
-
         $piecesPerPack = $validated['unit'] === 'pcs'
             ? 1
             : (float) $validated['pieces_per_pack'];
 
         $unitPrice = (float) $validated['unit_price'];
-
         $stockQuantity = $quantity * $piecesPerPack;
-
         $totalPrice = $quantity * $unitPrice;
 
         DB::transaction(function () use (
             $item,
             $purchase,
-            $product,
-            $productName,
             $validated,
             $quantity,
             $piecesPerPack,
@@ -232,10 +195,9 @@ class TemporaryPurchaseController extends Controller
             $unitPrice,
             $totalPrice
         ) {
-
             $item->update([
-                'product_id' => $product?->id,
-                'product_name' => $productName,
+                'category_id' => $validated['category_id'],
+                'product_name' => $validated['product_name'],
                 'quantity' => $quantity,
                 'unit' => $validated['unit'],
                 'pieces_per_pack' => $piecesPerPack,
@@ -244,46 +206,46 @@ class TemporaryPurchaseController extends Controller
                 'total_price' => $totalPrice,
             ]);
 
-            $purchase->total_amount = $purchase->items()
-                ->sum('total_price');
-
+            $purchase->total_amount = $purchase->items()->sum('total_price');
             $purchase->save();
         });
+
+        $item->refresh()->load('category');
 
         return response()->json([
             'success' => true,
             'message' => 'Product updated successfully.',
-            'item' => [
-                'id' => $item->id,
-                'product_name' => $item->product_name,
-                'quantity' => (float) $item->quantity,
-                'unit' => $item->unit,
-                'pieces_per_pack' => (float) $item->pieces_per_pack,
-                'stock_quantity' => (float) $item->stock_quantity,
-                'unit_price' => (float) $item->unit_price,
-                'total_price' => (float) $item->total_price,
-            ],
+            'item' => $this->formatItem($item),
             'total_amount' => (float) $purchase->fresh()->total_amount,
         ]);
     }
 
+    private function formatItem($item): array
+    {
+        return [
+            'id' => $item->id,
+            'product_id' => $item->product_id,
+            'category_id' => $item->category_id,
+            'category_name' => $item->category?->name,
+            'product_name' => $item->product_name,
+            'quantity' => (float) $item->quantity,
+            'unit' => $item->unit,
+            'pieces_per_pack' => (float) $item->pieces_per_pack,
+            'stock_quantity' => (float) $item->stock_quantity,
+            'unit_price' => (float) $item->unit_price,
+            'total_price' => (float) $item->total_price,
+        ];
+    }
 
-    /**
-     * Delete a product from a temporary purchase using AJAX.
-     */
     public function deleteItem($purchaseId, $itemId)
     {
         $purchase = TemporaryPurchase::findOrFail($purchaseId);
-
         $item = $purchase->items()->findOrFail($itemId);
 
         DB::transaction(function () use ($purchase, $item) {
-
             $item->delete();
 
-            $purchase->total_amount = $purchase->items()
-                ->sum('total_price');
-
+            $purchase->total_amount = $purchase->items()->sum('total_price');
             $purchase->save();
         });
 
@@ -294,47 +256,59 @@ class TemporaryPurchaseController extends Controller
         ]);
     }
 
-
-    /**
-     * Open an existing temporary purchase bill.
-     */
     public function openDraft($id)
     {
         $purchase = TemporaryPurchase::with([
-            'items',
-            'images'
+            'items.category',
+            'images',
         ])->findOrFail($id);
 
-        $products = Product::orderBy('name')->get();
+        $products = Product::with('category')->orderBy('name')->get();
 
-        $temporaryPurchases = TemporaryPurchase::with('items', 'images')
-            ->latest()
+        $categories = Category::where('is_active', true)
+            ->orderBy('name')
             ->get();
+
+        $temporaryPurchases = TemporaryPurchase::with([
+            'items.category',
+            'images',
+        ])->latest()->get();
+
+        // Prepare the items here instead of building a complex expression in Blade.
+        $purchaseItems = $purchase->items->map(function ($item) {
+            return [
+                'id' => $item->id,
+                'product_id' => $item->product_id,
+                'category_id' => $item->category_id,
+                'category_name' => $item->category?->name,
+                'product_name' => $item->product_name,
+                'quantity' => (float) $item->quantity,
+                'unit' => $item->unit,
+                'pieces_per_pack' => (float) $item->pieces_per_pack,
+                'stock_quantity' => (float) $item->stock_quantity,
+                'unit_price' => (float) $item->unit_price,
+                'total_price' => (float) $item->total_price,
+            ];
+        })->values();
 
         return view('credits.purchases.create', compact(
             'purchase',
             'products',
-            'temporaryPurchases'
+            'categories',
+            'temporaryPurchases',
+            'purchaseItems'
         ));
     }
 
-
-    /**
-     * Delete an entire temporary purchase bill.
-     */
     public function deleteDraft($id)
     {
         $purchase = TemporaryPurchase::with('images')->findOrFail($id);
-
-        $imagePaths = $purchase->images
-            ->pluck('image_path')
-            ->toArray();
+        $imagePaths = $purchase->images->pluck('image_path')->toArray();
 
         DB::transaction(function () use ($purchase) {
             $purchase->delete();
         });
 
-        // Delete uploaded bill images from storage.
         foreach ($imagePaths as $path) {
             Storage::disk('public')->delete($path);
         }
@@ -345,27 +319,21 @@ class TemporaryPurchaseController extends Controller
         ]);
     }
 
-
-    /**
-     * Confirm temporary bill and save it permanently.
-     */
     public function confirmPurchase($id)
     {
         $permanentPurchase = DB::transaction(function () use ($id) {
-
             $temporaryPurchase = TemporaryPurchase::with([
                 'items',
-                'images'
+                'images',
             ])->lockForUpdate()->findOrFail($id);
 
             if ($temporaryPurchase->items->isEmpty()) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'items' => 'Please add at least one product before confirming.',
                 ]);
             }
 
-            // Create permanent purchase with the same bill number.
-            $purchase = \App\Models\Purchase::create([
+            $purchase = Purchase::create([
                 'purchase_number' => $temporaryPurchase->purchase_number,
                 'supplier_name' => $temporaryPurchase->supplier_name,
                 'invoice_no' => $temporaryPurchase->invoice_no,
@@ -375,7 +343,6 @@ class TemporaryPurchaseController extends Controller
             ]);
 
             foreach ($temporaryPurchase->items as $temporaryItem) {
-
                 $product = null;
 
                 if ($temporaryItem->product_id) {
@@ -383,7 +350,6 @@ class TemporaryPurchaseController extends Controller
                         ->find($temporaryItem->product_id);
                 }
 
-                // If no product was selected, try matching by name.
                 if (!$product) {
                     $product = Product::whereRaw(
                         'LOWER(name) = ?',
@@ -391,20 +357,22 @@ class TemporaryPurchaseController extends Controller
                     )->lockForUpdate()->first();
                 }
 
-                // Create a product if it does not already exist.
                 if (!$product) {
                     $product = Product::create([
                         'name' => $temporaryItem->product_name,
+                        'category_id' => $temporaryItem->category_id,
                         'unit' => 'pcs',
                         'purchase_price' => 0,
                         'selling_price' => 0,
                         'stock' => 0,
                         'low_stock' => 5,
                     ]);
+                } else {
+                    // Apply the category selected on the purchase form.
+                    $product->category_id = $temporaryItem->category_id;
                 }
 
-                // Create permanent purchase item.
-                \App\Models\PurchaseItem::create([
+                PurchaseItem::create([
                     'purchase_id' => $purchase->id,
                     'product_id' => $product->id,
                     'product_name' => $temporaryItem->product_name,
@@ -416,11 +384,9 @@ class TemporaryPurchaseController extends Controller
                     'total_price' => $temporaryItem->total_price,
                 ]);
 
-                // Update stock only after permanent confirmation.
                 $product->stock = (float) $product->stock
                     + (float) $temporaryItem->stock_quantity;
 
-                // Purchase price per individual piece.
                 $product->purchase_price =
                     (float) $temporaryItem->unit_price
                     / (float) $temporaryItem->pieces_per_pack;
@@ -428,16 +394,13 @@ class TemporaryPurchaseController extends Controller
                 $product->save();
             }
 
-            // Transfer bill images to permanent purchase records.
             foreach ($temporaryPurchase->images as $image) {
-                \App\Models\PurchaseImage::create([
+                PurchaseImage::create([
                     'purchase_id' => $purchase->id,
                     'image_path' => $image->image_path,
                 ]);
             }
 
-            // Delete temporary records.
-            // Image files remain because permanent records reference them.
             $temporaryPurchase->delete();
 
             return $purchase;
@@ -455,11 +418,6 @@ class TemporaryPurchaseController extends Controller
         ]);
     }
 
-
-    /**
-     * Upload bill images using AJAX.
-     * Used when clicking Save Permanently.
-     */
     public function uploadImages(Request $request, $purchaseId)
     {
         $request->validate([
@@ -473,27 +431,18 @@ class TemporaryPurchaseController extends Controller
         ]);
 
         $purchase = TemporaryPurchase::findOrFail($purchaseId);
-
         $uploadedImages = [];
-
         $uploadedPaths = [];
 
         try {
-
             DB::transaction(function () use (
                 $request,
                 $purchase,
                 &$uploadedImages,
                 &$uploadedPaths
             ) {
-
                 foreach ($request->file('images') as $file) {
-
-                    $path = $file->store(
-                        'purchase-bills',
-                        'public'
-                    );
-
+                    $path = $file->store('purchase-bills', 'public');
                     $uploadedPaths[] = $path;
 
                     $image = $purchase->images()->create([
@@ -506,9 +455,7 @@ class TemporaryPurchaseController extends Controller
                     ];
                 }
             });
-
         } catch (\Throwable $e) {
-
             foreach ($uploadedPaths as $path) {
                 Storage::disk('public')->delete($path);
             }
@@ -523,11 +470,6 @@ class TemporaryPurchaseController extends Controller
         ]);
     }
 
-
-    /**
-     * Save temporary bill using normal form submission.
-     * Upload selected images only when this button is clicked.
-     */
     public function saveDraft(Request $request, $id)
     {
         $request->validate([
@@ -540,26 +482,17 @@ class TemporaryPurchaseController extends Controller
         ]);
 
         $purchase = TemporaryPurchase::findOrFail($id);
-
         $uploadedPaths = [];
 
         try {
-
             DB::transaction(function () use (
                 $request,
                 $purchase,
                 &$uploadedPaths
             ) {
-
                 if ($request->hasFile('images')) {
-
                     foreach ($request->file('images') as $file) {
-
-                        $path = $file->store(
-                            'purchase-bills',
-                            'public'
-                        );
-
+                        $path = $file->store('purchase-bills', 'public');
                         $uploadedPaths[] = $path;
 
                         $purchase->images()->create([
@@ -568,10 +501,7 @@ class TemporaryPurchaseController extends Controller
                     }
                 }
             });
-
         } catch (\Throwable $e) {
-
-            // Remove files if database saving fails.
             foreach ($uploadedPaths as $path) {
                 Storage::disk('public')->delete($path);
             }
@@ -581,9 +511,6 @@ class TemporaryPurchaseController extends Controller
 
         return redirect()
             ->route('credits.purchases.drafts.open', $purchase->id)
-            ->with(
-                'success',
-                'Temporary purchase bill and bill images saved successfully.'
-            );
+            ->with('success', 'Temporary purchase bill and bill images saved successfully.');
     }
 }

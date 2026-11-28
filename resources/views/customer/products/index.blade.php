@@ -31,22 +31,6 @@
     </div>
 
 
-    {{-- SUCCESS MESSAGE --}}
-    @if(session('success'))
-        <div class="bg-green-100 border border-green-200 text-green-700 p-3 rounded-lg">
-            {{ session('success') }}
-        </div>
-    @endif
-
-
-    {{-- ERROR MESSAGE --}}
-    @if(session('error'))
-        <div class="bg-red-100 border border-red-200 text-red-700 p-3 rounded-lg">
-            {{ session('error') }}
-        </div>
-    @endif
-
-
     {{-- VALIDATION ERRORS --}}
     @if($errors->any())
         <div class="bg-red-100 border border-red-200 text-red-700 p-3 rounded-lg">
@@ -57,15 +41,111 @@
     @endif
 
 
+    {{-- CATEGORY NAVIGATION --}}
+    <div class="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
+
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-gray-800">
+                Shop by Category
+            </h2>
+
+            <span class="text-xs text-gray-500">
+                {{ $categories->count() }} categories
+            </span>
+        </div>
+
+        <div class="flex gap-3 overflow-x-auto pb-2">
+
+            {{-- ALL PRODUCTS --}}
+            <a href="{{ route('customer.products.index', ['search' => request('search')]) }}"
+               class="flex-shrink-0 min-w-24 flex flex-col items-center justify-center gap-2 p-3 rounded-xl border transition
+               {{ !request('category') ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-200 hover:border-indigo-400 text-gray-700' }}">
+
+                <span class="text-3xl">🛍️</span>
+
+                <span class="text-xs font-semibold">
+                    All Products
+                </span>
+
+            </a>
+
+
+            {{-- CATEGORY ITEMS --}}
+            @foreach($categories as $category)
+
+                <a href="{{ route('customer.products.index', [
+                        'category' => $category->id,
+                        'search' => request('search')
+                    ]) }}"
+                   class="flex-shrink-0 min-w-24 flex flex-col items-center justify-center gap-2 p-3 rounded-xl border transition
+                   {{ request('category') == $category->id ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-200 hover:border-indigo-400 text-gray-700' }}">
+
+                    <span class="text-3xl">
+                        @switch(strtolower($category->name))
+                            @case('noodles')
+                                🍜
+                                @break
+
+                            @case('snacks')
+                                🍿
+                                @break
+
+                            @case('cold drinks')
+                                🥤
+                                @break
+
+                            @case('ice cream')
+                                🍦
+                                @break
+
+                            @case('men')
+                                👔
+                                @break
+
+                            @case('women')
+                                👗
+                                @break
+
+                            @case('children')
+                                🧸
+                                @break
+
+                            @default
+                                📦
+                        @endswitch
+                    </span>
+
+                    <span class="text-xs font-semibold whitespace-nowrap">
+                        {{ $category->name }}
+                    </span>
+
+                    <span class="text-xs text-gray-400">
+                        {{ $category->products_count }} items
+                    </span>
+
+                </a>
+
+            @endforeach
+
+        </div>
+
+    </div>
+
+
     {{-- SEARCH --}}
     <form method="GET"
           action="{{ route('customer.products.index') }}"
           class="flex flex-col sm:flex-row gap-3">
 
+        {{-- Preserve selected category --}}
+        @if(request('category'))
+            <input type="hidden" name="category" value="{{ request('category') }}">
+        @endif
+
         <input type="text"
                name="search"
                value="{{ request('search') }}"
-               placeholder="Search products by name or SKU..."
+               placeholder="Search products by name, SKU or category..."
                class="flex-1 border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
 
         <button type="submit"
@@ -73,7 +153,7 @@
             🔍 Search
         </button>
 
-        @if(request('search'))
+        @if(request('search') || request('category'))
             <a href="{{ route('customer.products.index') }}"
                class="bg-gray-200 hover:bg-gray-300 px-5 py-3 rounded-xl text-center font-semibold">
                 Clear
@@ -83,12 +163,24 @@
     </form>
 
 
-    {{-- PRODUCT COUNT --}}
-    <div class="flex items-center justify-between">
+    {{-- PRODUCT HEADING --}}
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
 
-        <h2 class="text-lg font-bold text-gray-800">
-            All Products
-        </h2>
+        <div>
+            <h2 class="text-lg font-bold text-gray-800">
+
+                @if(request('category'))
+                    {{ optional($categories->firstWhere('id', request('category')))->name ?? 'Selected Category' }}
+                @else
+                    All Products
+                @endif
+
+            </h2>
+
+            <p class="text-xs text-gray-500 mt-1">
+                Browse our available products.
+            </p>
+        </div>
 
         <span class="text-sm text-gray-500">
             {{ $products->total() }} products found
@@ -104,9 +196,8 @@
 
             <div class="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300">
 
-
-                {{-- PRODUCT IMAGE: CLICK TO OPEN FULL IMAGE --}}
-                <div class="bg-gray-100 overflow-hidden group relative">
+                {{-- PRODUCT IMAGE --}}
+                <div class="bg-gray-100 p-2 overflow-hidden group relative">
 
                     @if($product->image_path)
 
@@ -145,6 +236,17 @@
                 {{-- PRODUCT INFORMATION --}}
                 <div class="p-3 space-y-2">
 
+                    {{-- CATEGORY LABEL --}}
+                    @if($product->category)
+                        <span class="inline-block bg-indigo-50 text-indigo-700 text-xs font-semibold px-2 py-1 rounded-md">
+                            {{ $product->category->name }}
+                        </span>
+                    @else
+                        <span class="inline-block bg-gray-100 text-gray-500 text-xs px-2 py-1 rounded-md">
+                            Uncategorized
+                        </span>
+                    @endif
+
 
                     {{-- PRODUCT NAME --}}
                     <a href="{{ route('customer.products.show', $product->id) }}"
@@ -161,33 +263,19 @@
                     </div>
 
 
-                    {{-- SKU --}}
-                    {{-- <p class="text-xs text-gray-500">
-                        SKU: {{ $product->sku ?: 'N/A' }}
-                    </p> --}}
-
-
                     {{-- STOCK STATUS --}}
                     @if($product->stock > 0)
 
                         <p class="text-xs text-green-600 font-semibold">
-
                             <span class="inline-block w-2 h-2 bg-green-500 rounded-full mr-1"></span>
-
                             In Stock
-                            {{-- {{ $product->stock }}  --}}
-                            {{-- {{ $product->unit }} --}}
-
                         </p>
 
                     @else
 
                         <p class="text-xs text-red-600 font-semibold">
-
                             <span class="inline-block w-2 h-2 bg-red-500 rounded-full mr-1"></span>
-
                             Out of Stock
-
                         </p>
 
                     @endif
@@ -195,7 +283,6 @@
 
                     {{-- ACTION BUTTONS --}}
                     <div class="grid grid-cols-2 gap-2 pt-2">
-
 
                         {{-- VIEW DETAILS --}}
                         <a href="{{ route('customer.products.show', $product->id) }}"
@@ -258,19 +345,15 @@
                 </h3>
 
                 <p class="text-sm text-gray-500 mt-1">
-                    Try searching with another product name.
+                    Try selecting another category or searching with another product name.
                 </p>
 
-                @if(request('search'))
+                <a href="{{ route('customer.products.index') }}"
+                   class="inline-block mt-4 text-indigo-600 font-semibold hover:underline">
 
-                    <a href="{{ route('customer.products.index') }}"
-                       class="inline-block mt-4 text-indigo-600 font-semibold hover:underline">
+                    Show All Products
 
-                        Show All Products
-
-                    </a>
-
-                @endif
+                </a>
 
             </div>
 

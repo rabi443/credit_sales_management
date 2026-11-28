@@ -16,6 +16,7 @@ class TemporaryPurchaseItem extends Model
         'pieces_per_pack',
         'stock_quantity',
         'unit_price',
+        'category_id',
         'total_price',
     ];
 
@@ -35,5 +36,10 @@ class TemporaryPurchaseItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(\App\Models\Category::class);
     }
 }

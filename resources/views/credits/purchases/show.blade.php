@@ -18,7 +18,8 @@
                 Back to Purchases
             </a>
 
-            <button onclick="window.print()"
+            <button type="button"
+                    onclick="window.print()"
                     class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">
                 Print
             </button>
@@ -89,23 +90,27 @@
 
     {{-- Purchased Items --}}
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-6">
+
         <div class="p-5 border-b border-gray-200">
             <h2 class="text-lg font-semibold text-gray-800">
                 Purchased Items
             </h2>
             <p class="text-sm text-gray-500 mt-1">
-                Products included in this purchase
+                Products and categories included in this purchase
             </p>
         </div>
 
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200">
+
                 <thead class="bg-gray-50">
                     <tr>
                         <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">#</th>
                         <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Product</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Category</th>
                         <th class="px-5 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Quantity</th>
                         <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Unit</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Pieces</th>
                         <th class="px-5 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Unit Price</th>
                         <th class="px-5 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Total</th>
                     </tr>
@@ -122,12 +127,26 @@
                                 {{ $item->product_name }}
                             </td>
 
+                            <td class="px-5 py-4 text-sm">
+                                @if($item->product?->category)
+                                    <span class="inline-flex px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-medium">
+                                        {{ $item->product->category->name }}
+                                    </span>
+                                @else
+                                    <span class="text-gray-400">Uncategorized</span>
+                                @endif
+                            </td>
+
                             <td class="px-5 py-4 text-sm text-right text-gray-700">
                                 {{ number_format((float) $item->quantity, 2) }}
                             </td>
 
                             <td class="px-5 py-4 text-sm text-gray-700">
-                                {{ $item->unit }}
+                                {{ ucfirst($item->unit) }}
+                            </td>
+
+                            <td class="px-5 py-4 text-sm text-right text-gray-700">
+                                {{ number_format((float) $item->stock_quantity, 2) }}
                             </td>
 
                             <td class="px-5 py-4 text-sm text-right text-gray-700">
@@ -140,7 +159,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-8 text-center text-gray-500">
+                            <td colspan="8" class="px-5 py-8 text-center text-gray-500">
                                 No purchase items found.
                             </td>
                         </tr>
@@ -149,7 +168,7 @@
 
                 <tfoot class="bg-gray-50">
                     <tr>
-                        <td colspan="5" class="px-5 py-4 text-right font-bold text-gray-700">
+                        <td colspan="7" class="px-5 py-4 text-right font-bold text-gray-700">
                             Grand Total
                         </td>
                         <td class="px-5 py-4 text-right font-bold text-green-700">
@@ -157,6 +176,7 @@
                         </td>
                     </tr>
                 </tfoot>
+
             </table>
         </div>
     </div>
@@ -192,7 +212,9 @@
             </div>
         @else
             <div class="rounded-lg bg-gray-50 border border-dashed border-gray-300 p-8 text-center">
-                <p class="text-gray-500">No bill images uploaded for this purchase.</p>
+                <p class="text-gray-500">
+                    No bill images uploaded for this purchase.
+                </p>
             </div>
         @endif
     </div>
