@@ -7,6 +7,8 @@ use App\Models\CreditSale;
 use App\Models\CreditSaleItem;
 use App\Models\CreditPayment;
 use App\Models\CreditPaymentAllocation;
+use App\Models\Product;
+use App\Models\TemporarySale;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -14,13 +16,23 @@ use Illuminate\Validation\ValidationException;
 
 class CreditSaleController extends Controller
 {
+    /**
+     * Show the new credit sale form.
+     */
     public function create()
     {
         $customers = Customer::where('is_active', true)
             ->orderBy('name')
             ->get();
 
-        return view('credits.sales.create', compact('customers'));
+        $products = Product::where('stock', '>', 0)
+            ->orderBy('name')
+            ->get();
+
+        return view('credits.sales.create', compact(
+            'customers',
+            'products'
+        ));
     }
 
     /**
@@ -40,6 +52,7 @@ class CreditSaleController extends Controller
     /**
      * Store sale and optionally record payment.
      * Supports confirming a temporary sale.
+     * Deducts product stock after successful invoice creation.
      */
     public function store(Request $request)
     {
@@ -48,6 +61,7 @@ class CreditSaleController extends Controller
         // ==========================================
 
         $data = $request->validate([
+
             'customer_id' => [
                 'required',
                 'exists:customers,id',
@@ -69,22 +83,17 @@ class CreditSaleController extends Controller
                 'exists:temporary_sales,id',
             ],
 
+            // Products
             'items' => [
                 'required',
                 'array',
                 'min:1',
             ],
 
-            'items.*.product_name' => [
+            'items.*.product_id' => [
                 'required',
-                'string',
-                'max:255',
-            ],
-
-            'items.*.unit' => [
-                'required',
-                'string',
-                'max:30',
+                'integer',
+                'exists:products,id',
             ],
 
             'items.*.quantity' => [
@@ -101,6 +110,7 @@ class CreditSaleController extends Controller
                 'max:999999999',
             ],
 
+            // Payment
             'payment_type' => [
                 'required',
                 'in:cash,online,credit,partial',
@@ -136,18 +146,23 @@ class CreditSaleController extends Controller
 
         if (!empty($data['temporary_sale_id'])) {
 
-            $temporarySale = \App\Models\TemporarySale::with('items')
+            $temporarySale = TemporarySale::with('items')
                 ->findOrFail($data['temporary_sale_id']);
 
-            if ((int) $temporarySale->customer_id !== (int) $data['customer_id']) {
+            if (
+                (int) $temporarySale->customer_id !==
+                (int) $data['customer_id']
+            ) {
                 throw ValidationException::withMessages([
-                    'customer_id' => 'The selected customer does not match the temporary bill.',
+                    'customer_id' =>
+                        'The selected customer does not match the temporary bill.',
                 ]);
             }
 
             if ($temporarySale->items->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'items' => 'The temporary bill does not contain any products.',
+                    'items' =>
+                        'The temporary bill does not contain any products.',
                 ]);
             }
         }
@@ -201,7 +216,8 @@ class CreditSaleController extends Controller
                 ])
             ) {
                 throw ValidationException::withMessages([
-                    'payment_method' => 'Please select an online payment method.',
+                    'payment_method' =>
+                        'Please select an online payment method.',
                 ]);
             }
 
@@ -219,19 +235,22 @@ class CreditSaleController extends Controller
 
             if ($amountReceived <= 0) {
                 throw ValidationException::withMessages([
-                    'amount_received' => 'Please enter the amount received.',
+                    'amount_received' =>
+                        'Please enter the amount received.',
                 ]);
             }
 
             if ($amountReceived > $total) {
                 throw ValidationException::withMessages([
-                    'amount_received' => 'Received amount cannot exceed the invoice total.',
+                    'amount_received' =>
+                        'Received amount cannot exceed the invoice total.',
                 ]);
             }
 
             if (empty($data['payment_method'])) {
                 throw ValidationException::withMessages([
-                    'payment_method' => 'Please select how the partial payment was received.',
+                    'payment_method' =>
+                        'Please select how the partial payment was received.',
                 ]);
             }
 
@@ -246,7 +265,7 @@ class CreditSaleController extends Controller
         }
 
         // ==========================================
-        // SAVE INVOICE AND PAYMENT
+        // SAVE INVOICE, PAYMENT AND UPDATE STOCK
         // ==========================================
 
         $sale = DB::transaction(function () use (
@@ -256,7 +275,10 @@ class CreditSaleController extends Controller
             $paymentMethod
         ) {
 
-            // Lock customer
+            // ======================================
+            // LOCK CUSTOMER
+            // ======================================
+
             $customer = Customer::whereKey($data['customer_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -269,14 +291,13 @@ class CreditSaleController extends Controller
 
             if (!empty($data['temporary_sale_id'])) {
 
-                $temporarySale = \App\Models\TemporarySale::whereKey(
+                $temporarySale = TemporarySale::whereKey(
                     $data['temporary_sale_id']
                 )
                     ->where('customer_id', $customer->id)
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                // Verify that submitted items match the temporary bill.
                 $temporaryItems = $temporarySale->items()
                     ->orderBy('id')
                     ->get();
@@ -289,10 +310,70 @@ class CreditSaleController extends Controller
             }
 
             // ======================================
+            // GET AND LOCK SELECTED PRODUCTS
+            // ======================================
+
+            $productIds = collect($data['items'])
+                ->pluck('product_id')
+                ->unique()
+                ->values();
+
+            $products = Product::whereIn('id', $productIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            // Check whether all products still exist.
+            if ($products->count() !== $productIds->count()) {
+
+                throw ValidationException::withMessages([
+                    'items' =>
+                        'One or more selected products no longer exist.',
+                ]);
+            }
+
+            // ======================================
+            // CALCULATE REQUIRED QUANTITY PER PRODUCT
+            // ======================================
+
+            $requestedQuantities = collect($data['items'])
+                ->groupBy('product_id')
+                ->map(function ($items) {
+
+                    return round(
+                        $items->sum(
+                            fn ($item) => (float) $item['quantity']
+                        ),
+                        2
+                    );
+                });
+
+            // ======================================
+            // CHECK AVAILABLE STOCK
+            // ======================================
+
+            foreach ($requestedQuantities as $productId => $requestedQty) {
+
+                $product = $products->get($productId);
+
+                if ((float) $product->stock < $requestedQty) {
+
+                    throw ValidationException::withMessages([
+                        'items' =>
+                            "Insufficient stock for {$product->name}. " .
+                            "Available: {$product->stock}, " .
+                            "requested: {$requestedQty}.",
+                    ]);
+                }
+            }
+
+            // ======================================
             // CREATE PERMANENT INVOICE
             // ======================================
 
             $sale = CreditSale::create([
+
                 'customer_id' => $customer->id,
 
                 'invoice_no' => 'CR-' .
@@ -313,15 +394,20 @@ class CreditSaleController extends Controller
 
             foreach ($data['items'] as $item) {
 
+                $product = $products->get($item['product_id']);
+
                 $qty = (float) $item['quantity'];
                 $price = (float) $item['unit_price'];
 
                 CreditSaleItem::create([
+
                     'credit_sale_id' => $sale->id,
 
-                    'product_name' => $item['product_name'],
+                    'product_id' => $product->id,
 
-                    'unit' => $item['unit'],
+                    'product_name' => $product->name,
+
+                    'unit' => $product->unit,
 
                     'quantity' => $qty,
 
@@ -329,6 +415,23 @@ class CreditSaleController extends Controller
 
                     'line_total' => round($qty * $price, 2),
                 ]);
+            }
+
+            // ======================================
+            // DEDUCT SOLD QUANTITY FROM STOCK
+            // ======================================
+
+            foreach ($requestedQuantities as $productId => $requestedQty) {
+
+                $product = $products->get($productId);
+
+                $product->stock = round(
+                    (float) $product->stock -
+                    (float) $requestedQty,
+                    2
+                );
+
+                $product->save();
             }
 
             // ======================================
@@ -344,6 +447,7 @@ class CreditSaleController extends Controller
             if ($amountReceived > 0) {
 
                 $payment = CreditPayment::create([
+
                     'customer_id' => $customer->id,
 
                     'receipt_no' => 'PAY-' .
@@ -382,6 +486,7 @@ class CreditSaleController extends Controller
                 if ($allocate > 0) {
 
                     CreditPaymentAllocation::create([
+
                         'credit_payment_id' => $payment->id,
 
                         'credit_sale_id' => $sale->id,
@@ -413,6 +518,8 @@ class CreditSaleController extends Controller
                     ? 'Invoice saved with partial payment.'
                     : 'Credit invoice saved. No payment received.'
             );
+
+        $message .= ' Product stock has been updated.';
 
         if (!empty($data['temporary_sale_id'])) {
             $message .= ' Temporary bill has been cleared.';
@@ -479,12 +586,18 @@ class CreditSaleController extends Controller
                 }
 
                 CreditPaymentAllocation::create([
+
                     'credit_payment_id' => $payment->id,
+
                     'credit_sale_id' => $sale->id,
+
                     'amount' => $allocate,
                 ]);
 
-                $available = round($available - $allocate, 2);
+                $available = round(
+                    $available - $allocate,
+                    2
+                );
 
                 if ($available <= 0) {
                     break;

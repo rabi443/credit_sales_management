@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\Product;
 use App\Models\TemporarySale;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,19 +50,33 @@ class TemporarySaleController extends Controller
     {
         $temporarySale = TemporarySale::with([
             'customer',
-            'items',
+            'items.product',
         ])->findOrFail($id);
+
+        // Only available products for the Add Product dropdown
+        $products = Product::where('stock', '>', 0)
+            ->orderBy('name')
+            ->get();
+
+        // All products, so existing bill items remain editable
+        // even if their stock becomes zero
+        $allProducts = Product::orderBy('name')
+            ->get();
 
         return view(
             'credits.temporary-sales.edit',
-            compact('temporarySale')
+            compact('temporarySale', 'products', 'allProducts')
         );
     }
 
     public function addItem(Request $request, $id)
     {
         $data = $request->validate([
-            'product_name' => ['required', 'string', 'max:255'],
+            'product_id' => [
+                'required',
+                'integer',
+                'exists:products,id',
+            ],
             'quantity' => ['required', 'numeric', 'gt:0'],
             'unit' => ['required', 'string', 'max:30'],
             'unit_price' => ['required', 'numeric', 'gte:0'],
@@ -71,11 +86,14 @@ class TemporarySaleController extends Controller
             $temporarySale = TemporarySale::lockForUpdate()
                 ->findOrFail($id);
 
+            $product = Product::findOrFail($data['product_id']);
+
             $quantity = (float) $data['quantity'];
             $price = (float) $data['unit_price'];
 
             $temporarySale->items()->create([
-                'product_name' => $data['product_name'],
+                'product_id' => $product->id,
+                'product_name' => $product->name,
                 'quantity' => $quantity,
                 'unit' => $data['unit'],
                 'unit_price' => $price,
@@ -96,7 +114,11 @@ class TemporarySaleController extends Controller
     public function updateItem(Request $request, $id, $itemId)
     {
         $data = $request->validate([
-            'product_name' => ['required', 'string', 'max:255'],
+            'product_id' => [
+                'required',
+                'integer',
+                'exists:products,id',
+            ],
             'quantity' => ['required', 'numeric', 'gt:0'],
             'unit' => ['required', 'string', 'max:30'],
             'unit_price' => ['required', 'numeric', 'gte:0'],
@@ -108,11 +130,14 @@ class TemporarySaleController extends Controller
 
             $item = $temporarySale->items()->findOrFail($itemId);
 
+            $product = Product::findOrFail($data['product_id']);
+
             $quantity = (float) $data['quantity'];
             $price = (float) $data['unit_price'];
 
             $item->update([
-                'product_name' => $data['product_name'],
+                'product_id' => $product->id,
+                'product_name' => $product->name,
                 'quantity' => $quantity,
                 'unit' => $data['unit'],
                 'unit_price' => $price,

@@ -8,8 +8,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CreditSaleItem extends Model
 {
     protected $fillable = [
-        'credit_sale_id', 'product_id', 'product_name', 'unit',
-        'quantity', 'unit_price', 'line_total',
+        'credit_sale_id',
+        'product_id',
+        'product_name',
+        'unit',
+        'quantity',
+        'unit_price',
+        'line_total',
     ];
 
     protected $casts = [
@@ -21,5 +26,10 @@ class CreditSaleItem extends Model
     public function creditSale(): BelongsTo
     {
         return $this->belongsTo(CreditSale::class);
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
     }
 }

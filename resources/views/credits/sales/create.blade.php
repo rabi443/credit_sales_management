@@ -1,4 +1,3 @@
-
 @extends('layouts.credit')
 
 @section('title', 'New Credit Sale')
@@ -8,6 +7,14 @@
 @php
     $selectedCustomerId = old('customer_id', request('customer_id'));
     $selectedCustomer = $customers->firstWhere('id', $selectedCustomerId);
+
+    $oldItems = old('items', [
+        [
+            'product_id' => '',
+            'quantity' => 1,
+            'unit_price' => '',
+        ],
+    ]);
 @endphp
 
 <div class="mx-auto max-w-5xl px-4 py-6">
@@ -24,8 +31,8 @@
         </h1>
 
         <p class="mt-1 text-sm text-slate-500">
-            Add products, select payment type and save your invoice.
-            This will not change stock.
+            Select existing products, enter quantities and save your invoice.
+            Stock will be deducted automatically after the invoice is saved.
         </p>
 
         {{-- VALIDATION ERRORS --}}
@@ -46,9 +53,7 @@
 
             @csrf
 
-            {{-- ==========================================
-                 CUSTOMER AND SALE DATE
-            =========================================== --}}
+            {{-- CUSTOMER AND SALE DATE --}}
 
             <div class="grid gap-5 sm:grid-cols-2">
 
@@ -225,10 +230,7 @@
 
             </div>
 
-
-            {{-- ==========================================
-                 PRODUCTS HEADER
-            =========================================== --}}
+            {{-- PRODUCTS HEADER --}}
 
             <div class="mt-7 flex items-center justify-between">
 
@@ -238,7 +240,7 @@
                     </h2>
 
                     <p class="text-xs text-slate-500">
-                        Add multiple products to this invoice.
+                        Select products from your existing inventory.
                     </p>
                 </div>
 
@@ -252,18 +254,16 @@
 
             </div>
 
-
-            {{-- ==========================================
-                 PRODUCT TABLE
-            =========================================== --}}
+            {{-- PRODUCT TABLE --}}
 
             <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200">
 
-                <table class="min-w-[720px] w-full text-sm">
+                <table class="min-w-[850px] w-full text-sm">
 
                     <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500">
                         <tr>
-                            <th class="p-3">Product Name</th>
+                            <th class="p-3">Product</th>
+                            <th class="p-3">Available Stock</th>
                             <th class="p-3">Qty</th>
                             <th class="p-3">Unit</th>
                             <th class="p-3">Price / Qty</th>
@@ -274,64 +274,108 @@
 
                     <tbody id="itemsBody">
 
-                        <tr class="item-row border-b">
+                        @foreach($oldItems as $index => $item)
 
-                            <td class="p-2">
-                                <input
-                                    name="items[0][product_name]"
-                                    value="{{ old('items.0.product_name') }}"
-                                    required
-                                    placeholder="Product name"
-                                    class="w-full rounded-lg border-slate-300"
-                                >
-                            </td>
+                            @php
+                                $selectedProduct = $products->firstWhere(
+                                    'id',
+                                    $item['product_id'] ?? null
+                                );
+                            @endphp
 
-                            <td class="p-2">
-                                <input
-                                    name="items[0][quantity]"
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    value="{{ old('items.0.quantity', 1) }}"
-                                    required
-                                    class="qty w-24 rounded-lg border-slate-300"
-                                >
-                            </td>
+                            <tr class="item-row border-b">
 
-                            <td class="p-2">
-                                <input
-                                    name="items[0][unit]"
-                                    required
-                                    value="{{ old('items.0.unit', 'pcs') }}"
-                                    class="w-20 rounded-lg border-slate-300"
-                                >
-                            </td>
+                                <td class="p-2">
 
-                            <td class="p-2">
-                                <input
-                                    name="items[0][unit_price]"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value="{{ old('items.0.unit_price', 0) }}"
-                                    required
-                                    placeholder="0.00"
-                                    class="price w-32 rounded-lg border-slate-300"
-                                >
-                            </td>
+                                    <select
+                                        name="items[{{ $index }}][product_id]"
+                                        required
+                                        class="product-select w-56 rounded-lg border-slate-300 text-sm"
+                                    >
 
-                            <td class="p-2 text-right font-semibold line-total">
-                                0.00
-                            </td>
+                                        <option value="">Select product</option>
 
-                            <td class="p-2">
-                                <button type="button"
-                                        class="remove-row text-red-600">
-                                    Remove
-                                </button>
-                            </td>
+                                        @foreach($products as $product)
 
-                        </tr>
+                                            <option
+                                                value="{{ $product->id }}"
+                                                data-stock="{{ $product->stock }}"
+                                                data-unit="{{ $product->unit }}"
+                                                data-price="{{ $product->selling_price }}"
+                                                {{ (string) ($item['product_id'] ?? '') === (string) $product->id ? 'selected' : '' }}
+                                            >
+                                                {{ $product->name }}
+                                            </option>
+
+                                        @endforeach
+
+                                    </select>
+
+                                </td>
+
+                                <td class="p-2">
+
+                                    <span class="available-stock font-semibold text-blue-700">
+                                        {{ $selectedProduct ? $selectedProduct->stock : '-' }}
+                                    </span>
+
+                                </td>
+
+                                <td class="p-2">
+
+                                    <input
+                                        name="items[{{ $index }}][quantity]"
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        max="{{ $selectedProduct ? $selectedProduct->stock : '' }}"
+                                        value="{{ $item['quantity'] ?? 1 }}"
+                                        required
+                                        class="qty w-24 rounded-lg border-slate-300"
+                                    >
+
+                                </td>
+
+                                <td class="p-2">
+
+                                    <span class="product-unit text-slate-600">
+                                        {{ $selectedProduct->unit ?? '-' }}
+                                    </span>
+
+                                </td>
+
+                                <td class="p-2">
+
+                                    <input
+                                        name="items[{{ $index }}][unit_price]"
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value="{{ $item['unit_price'] ?? ($selectedProduct->selling_price ?? 0) }}"
+                                        required
+                                        class="price w-28 rounded-lg border-slate-300"
+                                    >
+
+                                </td>
+
+                                <td class="p-2 text-right font-semibold line-total">
+                                    0.00
+                                </td>
+
+                                <td class="p-2">
+
+                                    <button
+                                        type="button"
+                                        class="remove-row text-red-600 hover:text-red-800"
+                                    >
+                                        Remove
+                                    </button>
+
+                                </td>
+
+                            </tr>
+
+                        @endforeach
 
                     </tbody>
 
@@ -339,10 +383,17 @@
 
             </div>
 
+            @if($products->isEmpty())
+                <p class="mt-2 rounded-lg bg-yellow-50 p-3 text-sm text-yellow-700">
+                    No products with available stock were found. Add stock through Purchase Management before creating a sale.
+                </p>
+            @endif
 
-            {{-- ==========================================
-                 GRAND TOTAL
-            =========================================== --}}
+            <p class="mt-2 text-xs text-slate-500">
+                Stock is checked again when you save the invoice. The sold quantity will then be deducted from inventory.
+            </p>
+
+            {{-- GRAND TOTAL --}}
 
             <div class="mt-5 flex justify-end">
 
@@ -362,10 +413,7 @@
 
             </div>
 
-
-            {{-- ==========================================
-                 PAYMENT DETAILS
-            =========================================== --}}
+            {{-- PAYMENT DETAILS --}}
 
             <div class="mt-6 rounded-xl border border-slate-200 p-5">
 
@@ -415,7 +463,6 @@
 
                 </div>
 
-
                 {{-- PAYMENT METHOD --}}
                 <div id="paymentMethodSection" class="mt-4 hidden">
 
@@ -459,7 +506,6 @@
 
                 </div>
 
-
                 {{-- PARTIAL PAYMENT AMOUNT --}}
                 <div id="partialAmountSection" class="mt-4 hidden">
 
@@ -484,7 +530,6 @@
 
                 </div>
 
-
                 {{-- PAYMENT REFERENCE --}}
                 <div id="paymentReferenceSection" class="mt-4 hidden">
 
@@ -502,7 +547,6 @@
 
                 </div>
 
-
                 {{-- PAYMENT NOTES --}}
                 <div id="paymentNotesSection" class="mt-4 hidden">
 
@@ -518,7 +562,6 @@
                     >{{ old('payment_notes') }}</textarea>
 
                 </div>
-
 
                 {{-- PAYMENT SUMMARY --}}
                 <div class="mt-5 rounded-lg bg-slate-50 p-4">
@@ -560,10 +603,7 @@
 
             </div>
 
-
-            {{-- ==========================================
-                 INVOICE NOTES
-            =========================================== --}}
+            {{-- INVOICE NOTES --}}
 
             <div class="mt-5">
 
@@ -580,10 +620,7 @@
 
             </div>
 
-
-            {{-- ==========================================
-                 FORM BUTTONS
-            =========================================== --}}
+            {{-- FORM BUTTONS --}}
 
             <div class="mt-6 flex justify-end gap-2">
 
@@ -634,17 +671,14 @@ document.addEventListener('DOMContentLoaded', function () {
     const selectedName = document.getElementById('selectedCustomerName');
     const selectedPhone = document.getElementById('selectedCustomerPhone');
 
-
     function openCustomerDropdown() {
         customerDropdown.classList.remove('hidden');
         filterCustomers();
     }
 
-
     function closeCustomerDropdown() {
         customerDropdown.classList.add('hidden');
     }
-
 
     function filterCustomers() {
 
@@ -655,7 +689,6 @@ document.addEventListener('DOMContentLoaded', function () {
         customerOptions.forEach(option => {
 
             const searchText = option.dataset.search || '';
-
             const matches = searchText.includes(search);
 
             option.classList.toggle('hidden', !matches);
@@ -667,9 +700,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         noCustomerFound.classList.toggle('hidden', visibleCount > 0);
-
     }
-
 
     function selectCustomer(option) {
 
@@ -702,9 +733,7 @@ document.addEventListener('DOMContentLoaded', function () {
         selectedPreview.classList.remove('hidden');
 
         closeCustomerDropdown();
-
     }
-
 
     customerSearch.addEventListener('focus', openCustomerDropdown);
     customerSearch.addEventListener('click', openCustomerDropdown);
@@ -712,13 +741,10 @@ document.addEventListener('DOMContentLoaded', function () {
     customerSearch.addEventListener('input', function () {
 
         customerId.value = '';
-
         selectedPreview.classList.add('hidden');
 
         openCustomerDropdown();
-
     });
-
 
     customerOptions.forEach(option => {
 
@@ -727,7 +753,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
     });
-
 
     document.addEventListener('click', function (event) {
 
@@ -747,9 +772,78 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const body = document.getElementById('itemsBody');
 
-    let rowIndex = 1;
+    let rowIndex = {{ count($oldItems) }};
 
     const money = n => Number(n || 0).toFixed(2);
+
+    // Product options are copied from the first row.
+    // Every added row receives the same available products.
+
+    function getProductOptions() {
+
+        const firstSelect = body.querySelector('.product-select');
+
+        if (!firstSelect) {
+            return '<option value="">No products available</option>';
+        }
+
+        return firstSelect.innerHTML;
+    }
+
+    // Update stock, unit and price when a product is selected.
+
+    function updateProductRow(row, fillPrice = true) {
+
+        const select = row.querySelector('.product-select');
+        const selectedOption = select.options[select.selectedIndex];
+
+        const stockDisplay = row.querySelector('.available-stock');
+        const unitDisplay = row.querySelector('.product-unit');
+        const quantityInput = row.querySelector('.qty');
+        const priceInput = row.querySelector('.price');
+
+        if (!select.value || !selectedOption) {
+
+            stockDisplay.textContent = '-';
+            unitDisplay.textContent = '-';
+
+            quantityInput.removeAttribute('max');
+
+            if (fillPrice) {
+                priceInput.value = '';
+            }
+
+            calculate();
+            return;
+        }
+
+        const stock = parseFloat(selectedOption.dataset.stock) || 0;
+        const unit = selectedOption.dataset.unit || 'pcs';
+        const price = parseFloat(selectedOption.dataset.price) || 0;
+
+        stockDisplay.textContent = stock;
+        unitDisplay.textContent = unit;
+
+        quantityInput.max = stock;
+
+        if (fillPrice) {
+            priceInput.value = price.toFixed(2);
+        }
+
+        calculate();
+    }
+
+    // Initialize existing rows after validation redirects.
+
+    body.querySelectorAll('.item-row').forEach(row => {
+
+        const select = row.querySelector('.product-select');
+
+        if (select.value) {
+            updateProductRow(row, false);
+        }
+
+    });
 
 
     // ==========================================
@@ -830,7 +924,6 @@ document.addEventListener('DOMContentLoaded', function () {
         } else if (type === 'credit') {
 
             received = 0;
-
             paymentMethod.value = '';
 
         }
@@ -838,17 +931,19 @@ document.addEventListener('DOMContentLoaded', function () {
         const due = Math.max(0, grand - received);
 
         paymentInvoiceTotal.textContent = 'NPR ' + money(grand);
-
         paymentReceived.textContent = 'NPR ' + money(received);
-
         remainingCredit.textContent = 'NPR ' + money(due);
 
         if (due <= 0) {
+
             remainingCredit.classList.remove('text-red-600');
             remainingCredit.classList.add('text-green-700');
+
         } else {
+
             remainingCredit.classList.remove('text-green-700');
             remainingCredit.classList.add('text-red-600');
+
         }
 
     }
@@ -865,7 +960,6 @@ document.addEventListener('DOMContentLoaded', function () {
         body.querySelectorAll('.item-row').forEach(row => {
 
             const qty = parseFloat(row.querySelector('.qty').value) || 0;
-
             const price = parseFloat(row.querySelector('.price').value) || 0;
 
             const total = qty * price;
@@ -881,7 +975,6 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('grandTotal').textContent = money(grand);
 
         updatePaymentDetails(grand);
-
     }
 
 
@@ -897,12 +990,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
         tr.innerHTML = `
             <td class="p-2">
-                <input
-                    name="items[${rowIndex}][product_name]"
+                <select
+                    name="items[${rowIndex}][product_id]"
                     required
-                    placeholder="Product name"
-                    class="w-full rounded-lg border-slate-300"
+                    class="product-select w-56 rounded-lg border-slate-300 text-sm"
                 >
+                    ${getProductOptions()}
+                </select>
+            </td>
+
+            <td class="p-2">
+                <span class="available-stock font-semibold text-blue-700">-</span>
             </td>
 
             <td class="p-2">
@@ -918,12 +1016,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </td>
 
             <td class="p-2">
-                <input
-                    name="items[${rowIndex}][unit]"
-                    required
-                    value="pcs"
-                    class="w-20 rounded-lg border-slate-300"
-                >
+                <span class="product-unit text-slate-600">-</span>
             </td>
 
             <td class="p-2">
@@ -934,7 +1027,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     step="0.01"
                     required
                     value="0"
-                    class="price w-32 rounded-lg border-slate-300"
+                    class="price w-28 rounded-lg border-slate-300"
                 >
             </td>
 
@@ -943,7 +1036,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </td>
 
             <td class="p-2">
-                <button type="button" class="remove-row text-red-600">
+                <button type="button" class="remove-row text-red-600 hover:text-red-800">
                     Remove
                 </button>
             </td>
@@ -957,13 +1050,25 @@ document.addEventListener('DOMContentLoaded', function () {
 
     }
 
-
     document.getElementById('addRow').addEventListener('click', addRow);
 
 
     // ==========================================
-    // PRODUCT INPUT EVENTS
+    // PRODUCT SELECTION AND INPUT EVENTS
     // ==========================================
+
+    body.addEventListener('change', function (event) {
+
+        if (event.target.matches('.product-select')) {
+
+            updateProductRow(
+                event.target.closest('.item-row'),
+                true
+            );
+
+        }
+
+    });
 
     body.addEventListener('input', function (event) {
 
@@ -1044,6 +1149,51 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
+        // Check product selections and quantities.
+
+        const rows = body.querySelectorAll('.item-row');
+
+        for (const row of rows) {
+
+            const productSelect = row.querySelector('.product-select');
+            const quantityInput = row.querySelector('.qty');
+            const quantity = parseFloat(quantityInput.value) || 0;
+
+            if (!productSelect.value) {
+
+                event.preventDefault();
+
+                alert('Please select a product in every product row.');
+
+                productSelect.focus();
+
+                return;
+            }
+
+            if (quantity <= 0) {
+
+                event.preventDefault();
+
+                alert('Please enter a valid product quantity.');
+
+                quantityInput.focus();
+
+                return;
+            }
+
+            if (quantity > (parseFloat(quantityInput.max) || 0)) {
+
+                event.preventDefault();
+
+                alert('The quantity cannot exceed the available stock.');
+
+                quantityInput.focus();
+
+                return;
+            }
+
+        }
+
         if (paymentType.value === 'partial') {
 
             const received = parseFloat(amountReceived.value) || 0;
@@ -1084,9 +1234,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         // Prevent accidental double submission.
-        document.getElementById('saveInvoiceButton').disabled = true;
 
-        document.getElementById('saveInvoiceButton').textContent = 'Saving...';
+        const saveButton = document.getElementById('saveInvoiceButton');
+
+        saveButton.disabled = true;
+        saveButton.textContent = 'Saving...';
 
     });
 
