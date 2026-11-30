@@ -21,6 +21,112 @@
         </p>
     </div>
 
+    
+    
+    {{-- FEATURED PRODUCTS --}}
+    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+
+        {{-- HEADER --}}
+        <div class="mb-4 flex items-center justify-between gap-3">
+
+            <div>
+                <h2 class="text-lg font-bold text-slate-800">
+                    Discover Our Products 🛍️
+                </h2>
+
+                <p class="text-xs text-slate-500">
+                    Popular products from Rabin Kirana Store.
+                </p>
+            </div>
+
+            <a href="{{ route('customer.products.index') }}"
+            class="shrink-0 text-sm font-semibold text-blue-600 hover:text-blue-800">
+                View More →
+            </a>
+
+        </div>
+
+        {{-- ONE ROW PRODUCTS --}}
+        @if($featuredProducts->isNotEmpty())
+
+            <div class="flex gap-3 overflow-x-auto pb-3">
+
+                @foreach($featuredProducts as $product)
+
+                    <div class="w-36 flex-none overflow-hidden rounded-lg border border-slate-200 bg-white transition hover:shadow-md sm:w-40">
+
+                        {{-- IMAGE --}}
+                        <a href="{{ route('customer.products.show', $product->id) }}"
+                        class="block h-24 overflow-hidden bg-slate-100">
+
+                            @if($product->image_path)
+
+                                <img src="{{ asset('storage/' . $product->image_path) }}"
+                                    alt="{{ $product->name }}"
+                                    class="h-full w-full object-cover">
+
+                            @else
+
+                                <div class="flex h-full items-center justify-center text-3xl text-slate-300">
+                                    📦
+                                </div>
+
+                            @endif
+
+                        </a>
+
+                        {{-- DETAILS --}}
+                        <div class="p-2">
+
+                            <a href="{{ route('customer.products.show', $product->id) }}"
+                            class="block truncate text-xs font-bold text-slate-800 hover:text-blue-600"
+                            title="{{ $product->name }}">
+                                {{ $product->name }}
+                            </a>
+
+                            <p class="mt-1 text-sm font-bold text-blue-700">
+                                Rs. {{ number_format($product->selling_price, 2) }}
+                            </p>
+
+                            <p class="text-xs text-green-600">
+                                Stock: {{ $product->stock }}
+                            </p>
+
+                            {{-- ADD TO CART --}}
+                            <form method="POST"
+                                action="{{ route('customer.cart.add', $product->id) }}"
+                                class="mt-2">
+
+                                @csrf
+
+                                <input type="hidden" name="quantity" value="1">
+
+                                <button type="submit"
+                                        class="w-full rounded-md bg-blue-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">
+                                    + Add to Cart
+                                </button>
+
+                            </form>
+
+                        </div>
+
+                    </div>
+
+                @endforeach
+
+            </div>
+
+        @else
+
+            <p class="py-6 text-center text-sm text-slate-500">
+                No products available right now.
+            </p>
+
+        @endif
+
+    </div>
+
+
 
     {{-- ==========================================
          SUMMARY CARDS

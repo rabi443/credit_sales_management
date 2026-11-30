@@ -73,6 +73,11 @@ Route::middleware('auth')
         Route::get('/', [CreditDashboardController::class, 'index'])
             ->name('index');
 
+        //profile route for admin
+        Route::get('/profile', function () {
+                return view('credits.profile');
+            })->name('profile');
+
 
         // ======================================
         // CUSTOMER MANAGEMENT

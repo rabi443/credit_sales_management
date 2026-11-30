@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CreditSale;
 use App\Models\CreditPayment;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -234,6 +235,12 @@ class CustomerPortalController extends Controller
         $due = max(0, $balance);
 
         $advance = max(0, -$balance);
+
+        //to display featured products on the customer dashboard
+        $featuredProducts = Product::where('stock', '>', 0)
+        ->latest()
+        ->take(8)
+        ->get();
     
     
         /*
@@ -267,6 +274,9 @@ class CustomerPortalController extends Controller
             // Outstanding invoices
             'outstandingSales',
             'totalOutstandingDue',
+
+            // Featured products
+            'featuredProducts',
     
             // Date filters
             'from',

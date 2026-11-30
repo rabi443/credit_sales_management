@@ -43,7 +43,7 @@
                     Add Customer
                 </a>
 
-                <a href="{{ route('credits.products.index') }}"
+                {{-- <a href="{{ route('credits.products.index') }}"
                 class="inline-flex items-center gap-2 rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-700">
                     Products
                 </a>
@@ -63,7 +63,7 @@
                 <a href="{{ route('credits.purchases.index') }}"
                 class="inline-flex items-center gap-2 rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-700">
                     🛒 Purchase
-                </a>
+                </a> --}}
 
             </div>
 
