@@ -6,6 +6,7 @@ use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Storage;
 
 class CategoryController extends Controller
 {
@@ -23,13 +24,22 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', 'unique:categories,name'],
             'description' => ['nullable', 'string'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        $imagePath = null;
+
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')
+                ->store('categories', 'public');
+        }
 
         Category::create([
             'name' => $validated['name'],
             'slug' => $this->makeUniqueSlug($validated['name']),
             'description' => $validated['description'] ?? null,
+            'image_path' => $imagePath,
             'is_active' => $request->boolean('is_active'),
         ]);
 
@@ -53,13 +63,28 @@ class CategoryController extends Controller
                 Rule::unique('categories', 'name')->ignore($category->id),
             ],
             'description' => ['nullable', 'string'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        $imagePath = $category->image_path;
+
+        // Upload new image and delete old image
+        if ($request->hasFile('image')) {
+
+            if ($category->image_path) {
+                Storage::disk('public')->delete($category->image_path);
+            }
+
+            $imagePath = $request->file('image')
+                ->store('categories', 'public');
+        }
 
         $category->update([
             'name' => $validated['name'],
             'slug' => $this->makeUniqueSlug($validated['name'], $category->id),
             'description' => $validated['description'] ?? null,
+            'image_path' => $imagePath,
             'is_active' => $request->boolean('is_active'),
         ]);
 
@@ -70,6 +95,11 @@ class CategoryController extends Controller
 
     public function destroy(Category $category)
     {
+        // Delete category image
+        if ($category->image_path) {
+            Storage::disk('public')->delete($category->image_path);
+        }
+
         $category->delete();
 
         return redirect()

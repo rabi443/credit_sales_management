@@ -54,16 +54,18 @@
             </span>
         </div>
 
-        <div class="flex gap-3 overflow-x-auto pb-2">
+        <div class="flex gap-3 overflow-x-auto pb-3">
 
             {{-- ALL PRODUCTS --}}
             <a href="{{ route('customer.products.index', ['search' => request('search')]) }}"
-               class="flex-shrink-0 min-w-24 flex flex-col items-center justify-center gap-2 p-3 rounded-xl border transition
+               class="flex-shrink-0 w-28 flex flex-col items-center gap-2 p-3 rounded-xl border transition
                {{ !request('category') ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-200 hover:border-indigo-400 text-gray-700' }}">
 
-                <span class="text-3xl">🛍️</span>
+                <div class="w-16 h-16 rounded-xl bg-gray-100 flex items-center justify-center overflow-hidden">
+                    <span class="text-4xl">🛍️</span>
+                </div>
 
-                <span class="text-xs font-semibold">
+                <span class="text-xs font-semibold text-center">
                     All Products
                 </span>
 
@@ -77,48 +79,66 @@
                         'category' => $category->id,
                         'search' => request('search')
                     ]) }}"
-                   class="flex-shrink-0 min-w-24 flex flex-col items-center justify-center gap-2 p-3 rounded-xl border transition
+                   class="flex-shrink-0 w-28 flex flex-col items-center gap-2 p-3 rounded-xl border transition
                    {{ request('category') == $category->id ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-200 hover:border-indigo-400 text-gray-700' }}">
 
-                    <span class="text-3xl">
-                        @switch(strtolower($category->name))
-                            @case('noodles')
-                                🍜
-                                @break
+                    {{-- CATEGORY IMAGE --}}
+                    <div class="w-16 h-16 rounded-xl bg-gray-100 overflow-hidden flex items-center justify-center">
 
-                            @case('snacks')
-                                🍿
-                                @break
+                        @if($category->image_path)
 
-                            @case('cold drinks')
-                                🥤
-                                @break
+                            <img src="{{ asset('storage/' . $category->image_path) }}"
+                                 alt="{{ $category->name }}"
+                                 class="w-full h-full object-cover"
+                                 loading="lazy">
 
-                            @case('ice cream')
-                                🍦
-                                @break
+                        @else
 
-                            @case('men')
-                                👔
-                                @break
+                            <span class="text-4xl">
+                                @switch(strtolower($category->name))
+                                    @case('noodles')
+                                        🍜
+                                        @break
 
-                            @case('women')
-                                👗
-                                @break
+                                    @case('snacks')
+                                        🍿
+                                        @break
 
-                            @case('children')
-                                🧸
-                                @break
+                                    @case('cold drinks')
+                                        🥤
+                                        @break
 
-                            @default
-                                📦
-                        @endswitch
-                    </span>
+                                    @case('ice cream')
+                                        🍦
+                                        @break
 
-                    <span class="text-xs font-semibold whitespace-nowrap">
+                                    @case('men')
+                                        👔
+                                        @break
+
+                                    @case('women')
+                                        👗
+                                        @break
+
+                                    @case('children')
+                                        🧸
+                                        @break
+
+                                    @default
+                                        📦
+                                @endswitch
+                            </span>
+
+                        @endif
+
+                    </div>
+
+                    {{-- CATEGORY NAME --}}
+                    <span class="text-xs font-semibold text-center whitespace-nowrap">
                         {{ $category->name }}
                     </span>
 
+                    {{-- PRODUCT COUNT --}}
                     <span class="text-xs text-gray-400">
                         {{ $category->products_count }} items
                     </span>
@@ -137,7 +157,6 @@
           action="{{ route('customer.products.index') }}"
           class="flex flex-col sm:flex-row gap-3">
 
-        {{-- Preserve selected category --}}
         @if(request('category'))
             <input type="hidden" name="category" value="{{ request('category') }}">
         @endif

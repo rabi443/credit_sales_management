@@ -43,7 +43,7 @@ class CustomerProductController extends Controller
 
         // Get products
         $products = $query->latest()
-            ->paginate(12)
+            ->paginate(20)
             ->withQueryString();
 
         return view('customer.products.index', compact(

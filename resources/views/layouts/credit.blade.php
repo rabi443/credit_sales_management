@@ -19,6 +19,7 @@
         $temporarySalesActive = request()->routeIs('credits.temporary-sales.*');
         $purchaseActive = request()->routeIs('credits.purchases.*');
         $productsActive = request()->routeIs('credits.products.*');
+        $categoriesActive = request()->routeIs('credits.categories.*');
 
         $activeClass = 'bg-blue-600 text-white font-semibold';
         $normalClass = 'text-slate-200 hover:bg-slate-800 hover:text-white';
@@ -56,6 +57,11 @@
                 <a href="{{ route('credits.products.index') }}"
                    class="rounded-lg px-3 py-2 transition {{ $productsActive ? $activeClass : $normalClass }}">
                     Products
+                </a>
+
+                <a href="{{ route('credits.categories.index') }}"
+                    class="rounded-lg px-3 py-2 transition {{ $categoriesActive ? $activeClass : $normalClass }}">
+                    Categories
                 </a>
 
                 <a href="{{ route('credits.sales.create') }}"
@@ -173,6 +179,15 @@
                     Products
 
                     @if($productsActive)
+                        <span class="float-right text-xs">● Active</span>
+                    @endif
+                </a>
+
+                <a href="{{ route('credits.categories.index') }}"
+                    class="rounded-lg px-3 py-3 transition {{ $categoriesActive ? $activeClass : $normalClass }}">
+                    Categories
+
+                    @if($categoriesActive)
                         <span class="float-right text-xs">● Active</span>
                     @endif
                 </a>
@@ -339,6 +354,13 @@
                             <a href="{{ route('credits.purchases.index') }}"
                                class="hover:text-blue-400">
                                 Purchase
+                            </a>
+                        </li>
+
+                        <li>
+                            <a href="{{ route('credits.categories.index') }}"
+                            class="hover:text-blue-400">
+                                Categories
                             </a>
                         </li>
 

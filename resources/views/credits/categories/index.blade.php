@@ -48,10 +48,12 @@
 
         <form action="{{ route('credits.categories.store') }}"
               method="POST"
+              enctype="multipart/form-data"
               class="space-y-4">
 
             @csrf
 
+            {{-- CATEGORY NAME --}}
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">
                     Category Name *
@@ -60,11 +62,12 @@
                 <input type="text"
                        name="name"
                        value="{{ old('name') }}"
-                       placeholder="Example: Noodles, Snacks, Drinks, Men, Women"
+                       placeholder="Example: Snacks & Namkeen, Soft Drinks & Beverages"
                        required
                        class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500">
             </div>
 
+            {{-- DESCRIPTION --}}
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">
                     Description
@@ -76,6 +79,36 @@
                           class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500">{{ old('description') }}</textarea>
             </div>
 
+            {{-- CATEGORY IMAGE --}}
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                    Category Image
+                </label>
+
+                <input type="file"
+                       name="image"
+                       id="categoryImage"
+                       accept="image/jpeg,image/png,image/webp"
+                       class="w-full border border-gray-300 rounded-lg p-2">
+
+                <p class="text-xs text-gray-500 mt-1">
+                    JPG, JPEG, PNG or WEBP. Maximum size: 5 MB.
+                </p>
+
+                {{-- IMAGE PREVIEW --}}
+                <div id="imagePreviewContainer" class="hidden mt-3">
+                    <p class="text-sm font-medium text-gray-700 mb-2">
+                        Image Preview
+                    </p>
+
+                    <img id="imagePreview"
+                         src=""
+                         alt="Category preview"
+                         class="w-32 h-32 object-cover rounded-xl border">
+                </div>
+            </div>
+
+            {{-- ACTIVE STATUS --}}
             <div>
                 <label class="inline-flex items-center gap-2">
                     <input type="checkbox"
@@ -106,6 +139,7 @@
             <h2 class="text-lg font-semibold text-gray-800">
                 All Categories
             </h2>
+
             <p class="text-sm text-gray-500">
                 Total: {{ $categories->total() }} categories
             </p>
@@ -117,6 +151,7 @@
 
                 <thead class="bg-gray-100 text-gray-700">
                     <tr>
+                        <th class="px-5 py-3">Image</th>
                         <th class="px-5 py-3">Category Name</th>
                         <th class="px-5 py-3">Description</th>
                         <th class="px-5 py-3 text-center">Products</th>
@@ -131,18 +166,37 @@
 
                         <tr class="hover:bg-gray-50">
 
+                            {{-- IMAGE --}}
+                            <td class="px-5 py-4">
+
+                                @if($category->image_path)
+                                    <img src="{{ asset('storage/' . $category->image_path) }}"
+                                         alt="{{ $category->name }}"
+                                         class="w-14 h-14 object-cover rounded-lg border">
+                                @else
+                                    <div class="w-14 h-14 flex items-center justify-center bg-gray-100 rounded-lg text-2xl">
+                                        📦
+                                    </div>
+                                @endif
+
+                            </td>
+
+                            {{-- NAME --}}
                             <td class="px-5 py-4 font-medium text-gray-800">
                                 {{ $category->name }}
                             </td>
 
-                            <td class="px-5 py-4 text-gray-500">
+                            {{-- DESCRIPTION --}}
+                            <td class="px-5 py-4 text-gray-500 max-w-xs">
                                 {{ $category->description ?: 'No description' }}
                             </td>
 
+                            {{-- PRODUCTS COUNT --}}
                             <td class="px-5 py-4 text-center">
                                 {{ $category->products_count }}
                             </td>
 
+                            {{-- STATUS --}}
                             <td class="px-5 py-4 text-center">
 
                                 @if($category->is_active)
@@ -157,6 +211,7 @@
 
                             </td>
 
+                            {{-- ACTIONS --}}
                             <td class="px-5 py-4">
 
                                 <div class="flex items-center justify-center gap-2">
@@ -189,7 +244,7 @@
                     @empty
 
                         <tr>
-                            <td colspan="5"
+                            <td colspan="6"
                                 class="px-5 py-10 text-center text-gray-500">
                                 No categories found. Add your first category above.
                             </td>
@@ -203,6 +258,7 @@
 
         </div>
 
+        {{-- PAGINATION --}}
         <div class="p-4">
             {{ $categories->links() }}
         </div>
@@ -212,3 +268,52 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const imageInput = document.getElementById('categoryImage');
+    const preview = document.getElementById('imagePreview');
+    const previewContainer = document.getElementById('imagePreviewContainer');
+
+    let previewUrl = null;
+
+    imageInput.addEventListener('change', function () {
+
+        const file = this.files[0];
+
+        if (previewUrl) {
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+        }
+
+        if (!file) {
+            previewContainer.classList.add('hidden');
+            preview.src = '';
+            return;
+        }
+
+        if (!file.type.startsWith('image/')) {
+            alert('Please select a valid image.');
+            this.value = '';
+            previewContainer.classList.add('hidden');
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            alert('Image size must not exceed 5 MB.');
+            this.value = '';
+            previewContainer.classList.add('hidden');
+            return;
+        }
+
+        previewUrl = URL.createObjectURL(file);
+        preview.src = previewUrl;
+        previewContainer.classList.remove('hidden');
+
+    });
+
+});
+</script>
+@endpush
