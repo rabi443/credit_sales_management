@@ -1,4 +1,3 @@
-
 @extends('layouts.customer')
 
 @section('title', 'Payment Details')
@@ -31,7 +30,6 @@
 
     </div>
 
-
     {{-- RECEIPT --}}
     <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
 
@@ -59,7 +57,6 @@
             </div>
 
         </div>
-
 
         {{-- CUSTOMER DETAILS --}}
         <div class="mb-7 grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -99,7 +96,6 @@
 
         </div>
 
-
         {{-- PAYMENT AMOUNT --}}
         <div class="mb-8 rounded-xl border border-green-200 bg-green-50 p-5">
 
@@ -113,7 +109,6 @@
 
         </div>
 
-
         {{-- ALLOCATED TRANSACTIONS --}}
         <div class="mb-5">
 
@@ -126,7 +121,6 @@
             </p>
 
         </div>
-
 
         @forelse($payment->allocations as $index => $allocation)
 
@@ -180,17 +174,17 @@
 
                 </div>
 
-
                 {{-- PRODUCTS --}}
                 @if($sale)
 
                     <div class="overflow-x-auto">
 
-                        <table class="w-full min-w-[450px] text-left text-sm">
+                        <table class="w-full min-w-[550px] text-left text-sm">
 
                             <thead class="border-b bg-white text-slate-500">
 
                                 <tr>
+                                    <th class="px-4 py-3">Image</th>
                                     <th class="px-4 py-3">Product</th>
                                     <th class="px-4 py-3">Quantity</th>
                                     <th class="px-4 py-3">Rate</th>
@@ -205,18 +199,58 @@
 
                                     <tr>
 
+                                        {{-- CLICKABLE PRODUCT IMAGE --}}
+                                        <td class="px-4 py-3">
+
+                                            @if($item->product && $item->product->image_path)
+
+                                                @php
+                                                    $productImage = \Illuminate\Support\Facades\Storage::url(
+                                                        $item->product->image_path
+                                                    );
+                                                @endphp
+
+                                                <a href="{{ $productImage }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                                   title="Click to view full product image"
+                                                   class="inline-block">
+
+                                                    <img
+                                                        src="{{ $productImage }}"
+                                                        alt="{{ $item->product_name }}"
+                                                        loading="lazy"
+                                                        class="h-14 w-14 rounded-lg border border-slate-200 object-cover shadow-sm transition duration-200 hover:scale-110 hover:shadow-md cursor-pointer"
+                                                    >
+
+                                                </a>
+
+                                            @else
+
+                                                <div class="flex h-14 w-14 items-center justify-center rounded-lg bg-slate-100 text-2xl">
+                                                    📦
+                                                </div>
+
+                                            @endif
+
+                                        </td>
+
+                                        {{-- PRODUCT NAME --}}
                                         <td class="px-4 py-3 font-medium text-slate-800">
                                             {{ $item->product_name }}
                                         </td>
 
+                                        {{-- QUANTITY --}}
                                         <td class="px-4 py-3 text-slate-600">
                                             {{ $item->quantity }} {{ $item->unit }}
                                         </td>
 
+                                        {{-- RATE --}}
                                         <td class="px-4 py-3 text-slate-600">
                                             Rs. {{ number_format($item->unit_price, 2) }}
                                         </td>
 
+                                        {{-- TOTAL --}}
                                         <td class="px-4 py-3 text-right font-medium text-slate-800">
                                             Rs. {{ number_format(
                                                 $item->total ?? ($item->quantity * $item->unit_price),
@@ -229,7 +263,7 @@
                                 @empty
 
                                     <tr>
-                                        <td colspan="4"
+                                        <td colspan="5"
                                             class="px-4 py-5 text-center text-slate-500">
                                             No products found for this invoice.
                                         </td>
@@ -242,7 +276,6 @@
                         </table>
 
                     </div>
-
 
                     {{-- INVOICE PAYMENT SUMMARY --}}
                     <div class="space-y-3 border-t border-slate-200 bg-slate-50 p-4">
@@ -322,7 +355,6 @@
 
         @endforelse
 
-
         {{-- PAYMENT TOTAL SUMMARY --}}
         <div class="mt-7 rounded-xl border border-slate-200 p-5">
 
@@ -366,7 +398,6 @@
 
         </div>
 
-
         {{-- FOOTER --}}
         <div class="mt-8 border-t border-slate-200 pt-5 text-center">
 
@@ -387,7 +418,6 @@
     </div>
 
 </div>
-
 
 {{-- PRINT CSS --}}
 <style>

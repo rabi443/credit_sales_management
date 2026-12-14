@@ -1,4 +1,3 @@
-
 @extends('layouts.credit')
 
 @section('title', 'Payment Details')
@@ -12,6 +11,7 @@
 
 <div class="mx-auto max-w-4xl">
 
+    {{-- TOP ACTIONS --}}
     <div class="mb-5 flex justify-between print:hidden">
 
         <a href="{{ route('credits.customers.show', $payment->customer_id) }}"
@@ -20,16 +20,16 @@
         </a>
 
         <button onclick="window.print()"
-                class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white">
+                class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
             Print Receipt
         </button>
 
     </div>
 
-    <div class="rounded-xl border bg-white p-6 shadow-sm sm:p-8">
+    <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
 
         {{-- HEADER --}}
-        <div class="mb-7 flex justify-between border-b pb-5">
+        <div class="mb-7 flex justify-between border-b border-slate-200 pb-5">
 
             <div>
                 <h1 class="text-2xl font-bold text-slate-900">
@@ -46,7 +46,7 @@
                     Received
                 </span>
 
-                <p class="mt-2 font-bold">
+                <p class="mt-2 font-bold text-slate-800">
                     {{ $payment->receipt_no ?? '#'.$payment->id }}
                 </p>
             </div>
@@ -61,7 +61,7 @@
                     Customer
                 </p>
 
-                <h2 class="mt-1 font-bold">
+                <h2 class="mt-1 font-bold text-slate-900">
                     {{ $payment->customer->name ?? 'N/A' }}
                 </h2>
 
@@ -75,19 +75,20 @@
                     Payment Date
                 </p>
 
-                <p class="mt-1 font-semibold">
+                <p class="mt-1 font-semibold text-slate-800">
                     {{ \Carbon\Carbon::parse($payment->payment_date)->format('d M Y') }}
                 </p>
 
                 <p class="mt-2 text-sm text-slate-500">
-                    Method: {{ $payment->payment_method }}
+                    Method: {{ $payment->payment_method ?? 'Cash' }}
                 </p>
             </div>
 
         </div>
 
         {{-- PAYMENT AMOUNT --}}
-        <div class="mb-7 rounded-xl bg-green-50 p-5">
+        <div class="mb-7 rounded-xl border border-green-200 bg-green-50 p-5">
+
             <p class="text-sm text-green-700">
                 Amount Received
             </p>
@@ -95,6 +96,7 @@
             <h2 class="mt-1 text-3xl font-bold text-green-700">
                 Rs. {{ number_format($payment->amount, 2) }}
             </h2>
+
         </div>
 
         {{-- ALLOCATED INVOICES --}}
@@ -116,12 +118,13 @@
                 $invoiceDue = max(0, $invoiceTotal - $invoicePaid);
             @endphp
 
-            <div class="mb-5 overflow-hidden rounded-xl border">
+            <div class="mb-5 overflow-hidden rounded-xl border border-slate-200">
 
+                {{-- INVOICE HEADER --}}
                 <div class="flex justify-between gap-3 bg-slate-50 p-4">
 
                     <div>
-                        <p class="font-bold">
+                        <p class="font-bold text-slate-800">
                             {{ $sale?->invoice_no ?? 'Invoice not found' }}
                         </p>
 
@@ -146,45 +149,100 @@
 
                 @if($sale)
 
+                    {{-- PRODUCTS --}}
                     <div class="overflow-x-auto">
 
-                        <table class="w-full text-sm">
+                        <table class="w-full min-w-[550px] text-left text-sm">
 
-                            <thead class="border-b bg-white text-left text-slate-500">
+                            <thead class="border-b bg-white text-slate-500">
+
                                 <tr>
+                                    <th class="px-4 py-3">Image</th>
                                     <th class="px-4 py-3">Product</th>
                                     <th class="px-4 py-3">Quantity</th>
                                     <th class="px-4 py-3">Rate</th>
                                     <th class="px-4 py-3 text-right">Total</th>
                                 </tr>
+
                             </thead>
 
-                            <tbody class="divide-y">
+                            <tbody class="divide-y divide-slate-100">
 
-                                @foreach($sale->items as $item)
+                                @forelse($sale->items as $item)
 
                                     <tr>
+
+                                        {{-- CLICKABLE PRODUCT IMAGE --}}
                                         <td class="px-4 py-3">
+
+                                            @if($item->product && $item->product->image_path)
+
+                                                @php
+                                                    $productImage = \Illuminate\Support\Facades\Storage::url(
+                                                        $item->product->image_path
+                                                    );
+                                                @endphp
+
+                                                <a href="{{ $productImage }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                                   title="Click to view full product image"
+                                                   class="inline-block">
+
+                                                    <img
+                                                        src="{{ $productImage }}"
+                                                        alt="{{ $item->product_name }}"
+                                                        loading="lazy"
+                                                        class="h-14 w-14 cursor-pointer rounded-lg border border-slate-200 object-cover shadow-sm transition duration-200 hover:scale-110 hover:shadow-md"
+                                                    >
+
+                                                </a>
+
+                                            @else
+
+                                                <div class="flex h-14 w-14 items-center justify-center rounded-lg bg-slate-100 text-2xl">
+                                                    📦
+                                                </div>
+
+                                            @endif
+
+                                        </td>
+
+                                        {{-- PRODUCT NAME --}}
+                                        <td class="px-4 py-3 font-medium text-slate-800">
                                             {{ $item->product_name }}
                                         </td>
 
-                                        <td class="px-4 py-3">
+                                        {{-- QUANTITY --}}
+                                        <td class="px-4 py-3 text-slate-600">
                                             {{ $item->quantity }} {{ $item->unit }}
                                         </td>
 
-                                        <td class="px-4 py-3">
+                                        {{-- RATE --}}
+                                        <td class="px-4 py-3 text-slate-600">
                                             Rs. {{ number_format($item->unit_price, 2) }}
                                         </td>
 
-                                        <td class="px-4 py-3 text-right">
+                                        {{-- TOTAL --}}
+                                        <td class="px-4 py-3 text-right font-semibold text-slate-800">
                                             Rs. {{ number_format(
                                                 $item->total ?? ($item->quantity * $item->unit_price),
                                                 2
                                             ) }}
                                         </td>
+
                                     </tr>
 
-                                @endforeach
+                                @empty
+
+                                    <tr>
+                                        <td colspan="5"
+                                            class="px-4 py-5 text-center text-slate-500">
+                                            No products found for this invoice.
+                                        </td>
+                                    </tr>
+
+                                @endforelse
 
                             </tbody>
 
@@ -192,34 +250,48 @@
 
                     </div>
 
-                    <div class="space-y-2 border-t bg-slate-50 p-4 text-sm">
+                    {{-- INVOICE SUMMARY --}}
+                    <div class="space-y-2 border-t border-slate-200 bg-slate-50 p-4 text-sm">
 
                         <div class="flex justify-between">
-                            <span>Invoice Total</span>
-                            <strong>Rs. {{ number_format($invoiceTotal, 2) }}</strong>
+                            <span class="text-slate-600">Invoice Total</span>
+
+                            <strong>
+                                Rs. {{ number_format($invoiceTotal, 2) }}
+                            </strong>
                         </div>
 
                         <div class="flex justify-between">
-                            <span>Total Paid</span>
+                            <span class="text-slate-600">Total Paid</span>
+
                             <strong class="text-green-600">
                                 Rs. {{ number_format($invoicePaid, 2) }}
                             </strong>
                         </div>
 
                         <div class="flex justify-between">
-                            <span>Remaining Due</span>
+                            <span class="text-slate-600">Remaining Due</span>
+
                             <strong class="{{ $invoiceDue > 0 ? 'text-red-600' : 'text-green-600' }}">
                                 Rs. {{ number_format($invoiceDue, 2) }}
                             </strong>
                         </div>
 
                         <div class="pt-2 text-right">
+
                             <a href="{{ route('credits.sales.show', $sale->id) }}"
                                class="font-semibold text-blue-600 hover:underline">
                                 View Invoice →
                             </a>
+
                         </div>
 
+                    </div>
+
+                @else
+
+                    <div class="p-5 text-sm text-red-600">
+                        The invoice associated with this payment could not be found.
                     </div>
 
                 @endif
@@ -228,29 +300,34 @@
 
         @empty
 
-            <div class="rounded-lg border border-dashed p-6 text-center text-sm text-slate-500">
+            <div class="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
                 No invoice allocations found for this payment.
             </div>
 
         @endforelse
 
-        {{-- SUMMARY --}}
-        <div class="mt-7 space-y-3 border-t pt-5">
+        {{-- PAYMENT SUMMARY --}}
+        <div class="mt-7 space-y-3 border-t border-slate-200 pt-5">
 
             <div class="flex justify-between">
                 <span class="text-slate-600">Total Received</span>
-                <strong>Rs. {{ number_format($payment->amount, 2) }}</strong>
+
+                <strong>
+                    Rs. {{ number_format($payment->amount, 2) }}
+                </strong>
             </div>
 
             <div class="flex justify-between">
                 <span class="text-slate-600">Allocated Amount</span>
+
                 <strong class="text-green-600">
                     Rs. {{ number_format($allocated, 2) }}
                 </strong>
             </div>
 
-            <div class="flex justify-between border-t pt-3">
-                <strong>Unallocated / Advance</strong>
+            <div class="flex justify-between border-t border-slate-200 pt-3">
+                <strong class="text-slate-800">Unallocated / Advance</strong>
+
                 <strong class="text-blue-600">
                     Rs. {{ number_format($unallocated, 2) }}
                 </strong>
@@ -281,7 +358,8 @@
 
         @endif
 
-        <div class="mt-8 border-t pt-5 text-center text-xs text-slate-500">
+        {{-- FOOTER --}}
+        <div class="mt-8 border-t border-slate-200 pt-5 text-center text-xs text-slate-500">
             Thank you for your payment. Generated by Rabin Credit Manager.
         </div>
 
@@ -289,8 +367,10 @@
 
 </div>
 
+{{-- PRINT CSS --}}
 <style>
     @media print {
+
         @page {
             size: A4;
             margin: 12mm;
@@ -298,15 +378,28 @@
 
         body {
             background: white !important;
+            -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
         }
 
-        button, a, nav, header, footer {
+        button,
+        a,
+        nav,
+        header,
+        footer {
             display: none !important;
         }
 
         .shadow-sm {
             box-shadow: none !important;
+        }
+
+        .rounded-xl {
+            break-inside: avoid;
+        }
+
+        table {
+            width: 100% !important;
         }
     }
 </style>

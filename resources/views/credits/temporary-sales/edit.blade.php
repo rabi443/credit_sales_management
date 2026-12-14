@@ -8,16 +8,12 @@
 @endphp
 
 <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     {{-- HEADER --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-gray-800">
-                Temporary Bill #{{ $temporarySale->id }}
-            </h1>
-
+            <h1 class="text-2xl font-bold text-gray-800">Temporary Bill #{{ $temporarySale->id }}</h1>
             <p class="text-sm text-gray-500 mt-1">
                 Customer: {{ $temporarySale->customer->name ?? 'N/A' }}
                 @if(!empty($temporarySale->customer->phone))
@@ -32,33 +28,8 @@
         </a>
     </div>
 
-    {{-- SUCCESS AND ERROR MESSAGES --}}
-    {{-- @if(session('success'))
-        <div class="bg-green-100 border border-green-300 text-green-800 px-4 py-3 rounded-lg">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="bg-red-100 border border-red-300 text-red-800 px-4 py-3 rounded-lg">
-            {{ session('error') }}
-        </div>
-    @endif --}}
-
-    {{-- @if($errors->any())
-        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-            <p class="font-semibold mb-1">Please correct the following:</p>
-            <ul class="list-disc pl-5">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif --}}
-
     {{-- BILL SUMMARY --}}
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
         <div class="bg-white rounded-xl shadow p-5">
             <p class="text-sm text-gray-500">Customer</p>
             <h3 class="text-lg font-bold text-gray-800 mt-1">
@@ -79,28 +50,20 @@
                 Rs. {{ number_format($temporarySale->total_amount, 2) }}
             </h3>
         </div>
-
     </div>
 
     {{-- ADD PRODUCT --}}
     <div class="bg-white rounded-xl shadow p-5">
-
-        <h2 class="text-lg font-bold text-gray-800 mb-4">
-            Add Product
-        </h2>
+        <h2 class="text-lg font-bold text-gray-800 mb-4">Add Product</h2>
 
         <form method="POST"
               action="{{ url('/credits/temporary-sales/'.$temporarySale->id.'/items') }}"
               id="addProductForm">
-
             @csrf
 
             <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
-
                 <div class="md:col-span-2 relative">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">
-                        Product
-                    </label>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Product</label>
 
                     <input type="hidden" name="product_id" id="product_id" required>
 
@@ -112,20 +75,36 @@
                            class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
 
                     <div id="productDropdown"
-                         class="hidden absolute z-40 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                         class="hidden absolute z-40 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-72 overflow-y-auto">
 
                         @foreach($products as $product)
                             <button type="button"
-                                    class="product-option w-full text-left px-4 py-2.5 hover:bg-indigo-50 border-b border-gray-100 last:border-0"
+                                    class="product-option w-full text-left px-3 py-2.5 hover:bg-indigo-50 border-b border-gray-100 last:border-0"
                                     data-id="{{ $product->id }}"
                                     data-name="{{ $product->name }}"
                                     data-unit="{{ $product->unit }}"
                                     data-price="{{ $product->selling_price }}"
                                     data-stock="{{ $product->stock }}">
-                                <div class="font-medium text-gray-800">{{ $product->name }}</div>
-                                <div class="text-xs text-gray-500">
-                                    Stock: {{ $product->stock }}
-                                    | Price: Rs. {{ number_format($product->selling_price, 2) }}
+
+                                <div class="flex items-center gap-3">
+                                    @if($product->image_path)
+                                        <img src="{{ \Illuminate\Support\Facades\Storage::url($product->image_path) }}"
+                                             alt="{{ $product->name }}"
+                                             class="w-12 h-12 object-cover rounded-lg border"
+                                             loading="lazy">
+                                    @else
+                                        <div class="w-12 h-12 shrink-0 bg-gray-100 rounded-lg flex items-center justify-center">
+                                            <span class="text-xl">📦</span>
+                                        </div>
+                                    @endif
+
+                                    <div class="min-w-0">
+                                        <div class="font-medium text-gray-800">{{ $product->name }}</div>
+                                        <div class="text-xs text-gray-500">
+                                            Stock: {{ $product->stock }}
+                                            | Price: Rs. {{ number_format($product->selling_price, 2) }}
+                                        </div>
+                                    </div>
                                 </div>
                             </button>
                         @endforeach
@@ -136,60 +115,30 @@
                     </div>
 
                     @if($products->isEmpty())
-                        <p class="text-sm text-red-600 mt-1">
-                            No products are currently available in stock.
-                        </p>
+                        <p class="text-sm text-red-600 mt-1">No products are currently available in stock.</p>
                     @endif
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">
-                        Quantity
-                    </label>
-
-                    <input type="number"
-                           name="quantity"
-                           id="quantity"
-                           step="0.001"
-                           min="0.001"
-                           required
-                           class="w-full rounded-lg border-gray-300"
-                           placeholder="Quantity">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+                    <input type="number" name="quantity" id="quantity" step="0.001" min="0.001"
+                           required class="w-full rounded-lg border-gray-300" placeholder="Quantity">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">
-                        Unit
-                    </label>
-
-                    <input type="text"
-                           name="unit"
-                           id="unit"
-                           required
-                           readonly
-                           class="w-full rounded-lg border-gray-300 bg-gray-100"
-                           placeholder="Unit">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Unit</label>
+                    <input type="text" name="unit" id="unit" required readonly
+                           class="w-full rounded-lg border-gray-300 bg-gray-100" placeholder="Unit">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">
-                        Selling Price
-                    </label>
-
-                    <input type="number"
-                           name="unit_price"
-                           id="unit_price"
-                           step="0.01"
-                           min="0"
-                           required
-                           class="w-full rounded-lg border-gray-300"
-                           placeholder="Price">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Selling Price</label>
+                    <input type="number" name="unit_price" id="unit_price" step="0.01" min="0"
+                           required class="w-full rounded-lg border-gray-300" placeholder="Price">
                 </div>
-
             </div>
 
             <div class="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-
                 <p class="text-sm text-gray-500" id="availableStock">
                     Select a product to see available stock.
                 </p>
@@ -199,31 +148,23 @@
                         class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed">
                     Add to Temporary Bill
                 </button>
-
             </div>
 
             <p class="text-xs text-gray-500 mt-3">
                 Adding a product to this temporary bill does not deduct stock.
                 Stock is deducted only after the sale is confirmed.
             </p>
-
         </form>
-
     </div>
 
     {{-- TEMPORARY BILL ITEMS --}}
     <div class="bg-white rounded-xl shadow overflow-hidden">
-
         <div class="p-5 border-b">
-            <h2 class="text-lg font-bold text-gray-800">
-                Temporary Bill Products
-            </h2>
+            <h2 class="text-lg font-bold text-gray-800">Temporary Bill Products</h2>
         </div>
 
         <div class="overflow-x-auto">
-
             <table class="min-w-full divide-y divide-gray-200">
-
                 <thead class="bg-gray-50">
                     <tr>
                         <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Product</th>
@@ -236,55 +177,54 @@
                 </thead>
 
                 <tbody class="divide-y divide-gray-200">
-
                     @forelse($temporarySale->items as $item)
-
                         <tr>
                             <td class="px-4 py-3">
-                                <div class="font-medium text-gray-800">
-                                    {{ $item->product_name }}
-                                </div>
-
-                                @if(!$item->product_id)
-                                    <span class="text-xs text-red-600">
-                                        Product is not linked. Remove and add it again.
-                                    </span>
-                                @elseif(!$item->product || $item->product->stock <= 0)
-                                    <span class="text-xs text-red-600">
-                                        Out of Stock
-                                    </span>
-                                @else
-                                    <span class="text-xs text-green-600">
-                                        Available stock: {{ $item->product->stock }}
-                                    </span>
-
-                                    @if((float) $item->quantity > (float) $item->product->stock)
-                                        <span class="block text-xs text-red-600">
-                                            Not enough stock for this quantity.
-                                        </span>
+                                <div class="flex items-center gap-3">
+                                    @if($item->product && $item->product->image_path)
+                                        <img src="{{ \Illuminate\Support\Facades\Storage::url($item->product->image_path) }}"
+                                             alt="{{ $item->product_name }}"
+                                             class="w-14 h-14 object-cover rounded-lg border shrink-0"
+                                             loading="lazy">
+                                    @else
+                                        <div class="w-14 h-14 bg-gray-100 rounded-lg flex items-center justify-center shrink-0">
+                                            <span class="text-xl">📦</span>
+                                        </div>
                                     @endif
-                                @endif
+
+                                    <div>
+                                        <div class="font-medium text-gray-800">{{ $item->product_name }}</div>
+
+                                        @if(!$item->product_id)
+                                            <span class="text-xs text-red-600">Product is not linked. Remove and add it again.</span>
+                                        @elseif(!$item->product || $item->product->stock <= 0)
+                                            <span class="text-xs text-red-600">Out of Stock</span>
+                                        @else
+                                            <span class="text-xs text-green-600">
+                                                Available stock: {{ $item->product->stock }}
+                                            </span>
+
+                                            @if((float) $item->quantity > (float) $item->product->stock)
+                                                <span class="block text-xs text-red-600">
+                                                    Not enough stock for this quantity.
+                                                </span>
+                                            @endif
+                                        @endif
+                                    </div>
+                                </div>
                             </td>
 
-                            <td class="px-4 py-3 text-gray-700">
-                                {{ $item->quantity }}
-                            </td>
-
-                            <td class="px-4 py-3 text-gray-700">
-                                {{ $item->unit }}
-                            </td>
-
+                            <td class="px-4 py-3 text-gray-700">{{ $item->quantity }}</td>
+                            <td class="px-4 py-3 text-gray-700">{{ $item->unit }}</td>
                             <td class="px-4 py-3 text-right text-gray-700">
                                 Rs. {{ number_format($item->unit_price, 2) }}
                             </td>
-
                             <td class="px-4 py-3 text-right font-semibold text-gray-800">
                                 Rs. {{ number_format($item->line_total, 2) }}
                             </td>
 
                             <td class="px-4 py-3">
                                 <div class="flex items-center justify-center gap-2">
-
                                     <button type="button"
                                             onclick="openEditModal(
                                                 {{ $item->id }},
@@ -299,7 +239,6 @@
                                     <form method="POST"
                                           action="{{ url('/credits/temporary-sales/'.$temporarySale->id.'/items/'.$item->id) }}"
                                           onsubmit="return confirm('Remove this product from the temporary bill?')">
-
                                         @csrf
                                         @method('DELETE')
 
@@ -307,65 +246,45 @@
                                                 class="px-3 py-1.5 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 text-sm">
                                             Delete
                                         </button>
-
                                     </form>
-
                                 </div>
                             </td>
                         </tr>
-
                     @empty
-
                         <tr>
                             <td colspan="6" class="px-4 py-10 text-center text-gray-500">
                                 No products added to this temporary bill yet.
                             </td>
                         </tr>
-
                     @endforelse
-
                 </tbody>
 
                 <tfoot class="bg-gray-50">
                     <tr>
-                        <td colspan="4" class="px-4 py-4 text-right font-bold text-gray-800">
-                            Grand Total
-                        </td>
-
+                        <td colspan="4" class="px-4 py-4 text-right font-bold text-gray-800">Grand Total</td>
                         <td class="px-4 py-4 text-right font-bold text-indigo-600">
                             Rs. {{ number_format($temporarySale->total_amount, 2) }}
                         </td>
-
                         <td></td>
                     </tr>
                 </tfoot>
-
             </table>
-
         </div>
-
     </div>
 
     {{-- CONFIRM SALE --}}
     <div class="bg-white rounded-xl shadow p-5">
-
-        <h2 class="text-lg font-bold text-gray-800 mb-2">
-            Confirm Sale
-        </h2>
-
+        <h2 class="text-lg font-bold text-gray-800 mb-2">Confirm Sale</h2>
         <p class="text-sm text-gray-500 mb-5">
             Confirm the customer's purchase after checking the products and quantities.
             The system will check the latest available stock before completing the sale.
         </p>
 
         @if($temporarySale->items->isEmpty())
-
             <div class="bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-lg p-4">
                 Add at least one product before confirming this sale.
             </div>
-
         @else
-
             @if(!$allItemsLinked)
                 <div class="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4 mb-4">
                     One or more products are not linked to the product inventory.
@@ -373,143 +292,72 @@
                 </div>
             @endif
 
-            <form method="POST"
-                  action="{{ route('credits.sales.store') }}"
-                  id="confirmSaleForm">
-
+            <form method="POST" action="{{ route('credits.sales.store') }}" id="confirmSaleForm">
                 @csrf
 
-                <input type="hidden"
-                       name="temporary_sale_id"
-                       value="{{ $temporarySale->id }}">
-
-                <input type="hidden"
-                       name="customer_id"
-                       value="{{ $temporarySale->customer_id }}">
-
-                <input type="hidden"
-                       name="sale_date"
-                       value="{{ $temporarySale->sale_date }}">
+                <input type="hidden" name="temporary_sale_id" value="{{ $temporarySale->id }}">
+                <input type="hidden" name="customer_id" value="{{ $temporarySale->customer_id }}">
+                <input type="hidden" name="sale_date" value="{{ $temporarySale->sale_date }}">
 
                 @foreach($temporarySale->items as $index => $item)
-
-                    <input type="hidden"
-                           name="items[{{ $index }}][product_id]"
-                           value="{{ $item->product_id }}">
-
-                    <input type="hidden"
-                           name="items[{{ $index }}][quantity]"
-                           value="{{ $item->quantity }}">
-
-                    <input type="hidden"
-                           name="items[{{ $index }}][unit_price]"
-                           value="{{ $item->unit_price }}">
-
+                    <input type="hidden" name="items[{{ $index }}][product_id]" value="{{ $item->product_id }}">
+                    <input type="hidden" name="items[{{ $index }}][quantity]" value="{{ $item->quantity }}">
+                    <input type="hidden" name="items[{{ $index }}][unit_price]" value="{{ $item->unit_price }}">
                 @endforeach
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-                    {{-- PAYMENT TYPE --}}
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">
-                            Payment Type
-                        </label>
-
-                        <select name="payment_type"
-                                id="payment_type"
-                                required
-                                class="w-full rounded-lg border-gray-300">
-
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Payment Type</label>
+                        <select name="payment_type" id="payment_type" required class="w-full rounded-lg border-gray-300">
                             <option value="credit">Credit / Udhar</option>
                             <option value="cash">Cash</option>
                             <option value="online">Online Payment</option>
                             <option value="partial">Partial Payment</option>
-
                         </select>
                     </div>
 
-                    {{-- PAYMENT METHOD --}}
                     <div id="paymentMethodWrapper" class="hidden">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">
-                            Payment Method
-                        </label>
-
-                        <select name="payment_method"
-                                id="payment_method"
-                                class="w-full rounded-lg border-gray-300">
-
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
+                        <select name="payment_method" id="payment_method" class="w-full rounded-lg border-gray-300">
                             <option value="">Select Method</option>
                             <option value="cash">Cash</option>
                             <option value="esewa">eSewa</option>
                             <option value="khalti">Khalti</option>
                             <option value="bank">Bank Transfer</option>
                             <option value="other">Other</option>
-
                         </select>
                     </div>
 
-                    {{-- PARTIAL PAYMENT AMOUNT --}}
                     <div id="paidAmountWrapper" class="hidden">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">
-                            Amount Received
-                        </label>
-
-                        <input type="number"
-                               name="amount_received"
-                               id="amount_received"
-                               min="0.01"
-                               max="{{ $temporarySale->total_amount }}"
-                               step="0.01"
-                               class="w-full rounded-lg border-gray-300"
-                               placeholder="Enter amount received">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Amount Received</label>
+                        <input type="number" name="amount_received" id="amount_received"
+                               min="0.01" max="{{ $temporarySale->total_amount }}" step="0.01"
+                               class="w-full rounded-lg border-gray-300" placeholder="Enter amount received">
                     </div>
 
-                    {{-- ONLINE PAYMENT REFERENCE --}}
                     <div id="referenceWrapper" class="hidden">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">
-                            Transaction Reference
-                        </label>
-
-                        <input type="text"
-                               name="payment_reference"
-                               id="payment_reference"
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Transaction Reference</label>
+                        <input type="text" name="payment_reference" id="payment_reference"
                                class="w-full rounded-lg border-gray-300"
                                placeholder="Transaction ID / Reference">
                     </div>
 
-                    {{-- PAYMENT NOTES --}}
                     <div class="md:col-span-2">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">
-                            Payment Notes
-                        </label>
-
-                        <textarea name="payment_notes"
-                                  rows="2"
-                                  class="w-full rounded-lg border-gray-300"
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Payment Notes</label>
+                        <textarea name="payment_notes" rows="2" class="w-full rounded-lg border-gray-300"
                                   placeholder="Optional payment notes"></textarea>
                     </div>
 
-                    {{-- SALE NOTES --}}
                     <div class="md:col-span-2">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">
-                            Sale Notes
-                        </label>
-
-                        <textarea name="notes"
-                                  rows="2"
-                                  class="w-full rounded-lg border-gray-300"
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Sale Notes</label>
+                        <textarea name="notes" rows="2" class="w-full rounded-lg border-gray-300"
                                   placeholder="Optional sale notes"></textarea>
                     </div>
-
                 </div>
 
                 <div class="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-
                     <div>
-                        <p class="text-sm text-gray-500">
-                            Amount to confirm
-                        </p>
-
+                        <p class="text-sm text-gray-500">Amount to confirm</p>
                         <p class="text-2xl font-bold text-indigo-600">
                             Rs. {{ number_format($temporarySale->total_amount, 2) }}
                         </p>
@@ -519,19 +367,12 @@
                             @if(!$allItemsLinked) disabled @endif
                             onclick="return confirm('Are you sure you want to confirm this sale? The latest stock will be checked and deducted.')"
                             class="px-7 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed">
-
                         Confirm Sale
-
                     </button>
-
                 </div>
-
             </form>
-
         @endif
-
     </div>
-
 </div>
 
 {{-- EDIT PRODUCT MODAL --}}
@@ -539,62 +380,61 @@
      class="fixed inset-0 z-50 hidden items-center justify-center bg-black bg-opacity-50 px-4">
 
     <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
-
         <div class="flex items-center justify-between mb-5">
-
-            <h2 class="text-lg font-bold text-gray-800">
-                Edit Bill Product
-            </h2>
-
-            <button type="button"
-                    onclick="closeEditModal()"
-                    class="text-gray-500 hover:text-gray-800 text-2xl">
+            <h2 class="text-lg font-bold text-gray-800">Edit Bill Product</h2>
+            <button type="button" onclick="closeEditModal()" class="text-gray-500 hover:text-gray-800 text-2xl">
                 &times;
             </button>
-
         </div>
 
-        <form method="POST"
-              id="editProductForm"
-              action="#">
-
+        <form method="POST" id="editProductForm" action="#">
             @csrf
             @method('PUT')
 
             <div class="space-y-4">
-
                 <div class="relative">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">
-                        Product
-                    </label>
-
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Product</label>
                     <input type="hidden" name="product_id" id="edit_product_id" required>
 
-                    <input type="text"
-                           id="editProductSearch"
-                           autocomplete="off"
+                    <input type="text" id="editProductSearch" autocomplete="off"
                            placeholder="Search or select a product..."
                            class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
 
                     <div id="editProductDropdown"
-                         class="hidden absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                         class="hidden absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-72 overflow-y-auto">
 
                         @foreach($allProducts as $product)
                             <button type="button"
-                                    class="edit-product-option w-full text-left px-4 py-2.5 hover:bg-indigo-50 border-b border-gray-100 last:border-0"
+                                    class="edit-product-option w-full text-left px-3 py-2.5 hover:bg-indigo-50 border-b border-gray-100 last:border-0"
                                     data-id="{{ $product->id }}"
                                     data-name="{{ $product->name }}"
                                     data-unit="{{ $product->unit }}"
                                     data-price="{{ $product->selling_price }}"
                                     data-stock="{{ $product->stock }}">
-                                <div class="font-medium text-gray-800">{{ $product->name }}</div>
-                                <div class="text-xs text-gray-500">
-                                    @if($product->stock <= 0)
-                                        <span class="text-red-600">Out of Stock</span>
+
+                                <div class="flex items-center gap-3">
+                                    @if($product->image_path)
+                                        <img src="{{ \Illuminate\Support\Facades\Storage::url($product->image_path) }}"
+                                             alt="{{ $product->name }}"
+                                             class="w-12 h-12 object-cover rounded-lg border"
+                                             loading="lazy">
                                     @else
-                                        Stock: {{ $product->stock }}
+                                        <div class="w-12 h-12 shrink-0 bg-gray-100 rounded-lg flex items-center justify-center">
+                                            <span class="text-xl">📦</span>
+                                        </div>
                                     @endif
-                                    | Price: Rs. {{ number_format($product->selling_price, 2) }}
+
+                                    <div class="min-w-0">
+                                        <div class="font-medium text-gray-800">{{ $product->name }}</div>
+                                        <div class="text-xs text-gray-500">
+                                            @if($product->stock <= 0)
+                                                <span class="text-red-600">Out of Stock</span>
+                                            @else
+                                                Stock: {{ $product->stock }}
+                                            @endif
+                                            | Price: Rs. {{ number_format($product->selling_price, 2) }}
+                                        </div>
+                                    </div>
                                 </div>
                             </button>
                         @endforeach
@@ -608,75 +448,40 @@
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">
-                        Quantity
-                    </label>
-
-                    <input type="number"
-                           name="quantity"
-                           id="edit_quantity"
-                           step="0.001"
-                           min="0.001"
-                           required
-                           class="w-full rounded-lg border-gray-300">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+                    <input type="number" name="quantity" id="edit_quantity" step="0.001" min="0.001"
+                           required class="w-full rounded-lg border-gray-300">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">
-                        Unit
-                    </label>
-
-                    <input type="text"
-                           name="unit"
-                           id="edit_unit"
-                           required
-                           readonly
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Unit</label>
+                    <input type="text" name="unit" id="edit_unit" required readonly
                            class="w-full rounded-lg border-gray-300 bg-gray-100">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">
-                        Selling Price
-                    </label>
-
-                    <input type="number"
-                           name="unit_price"
-                           id="edit_unit_price"
-                           step="0.01"
-                           min="0"
-                           required
-                           class="w-full rounded-lg border-gray-300">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Selling Price</label>
+                    <input type="number" name="unit_price" id="edit_unit_price" step="0.01" min="0"
+                           required class="w-full rounded-lg border-gray-300">
                 </div>
-
             </div>
 
             <div class="flex justify-end gap-3 mt-6">
-
-                <button type="button"
-                        onclick="closeEditModal()"
+                <button type="button" onclick="closeEditModal()"
                         class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300">
                     Cancel
                 </button>
-
-                <button type="submit"
-                        class="px-5 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">
+                <button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">
                     Update Product
                 </button>
-
             </div>
-
         </form>
-
     </div>
-
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-
-    // ==========================================
-    // ADD PRODUCT SEARCHABLE DROPDOWN
-    // ==========================================
+    // ADD PRODUCT SEARCH
     const productSearch = document.getElementById('productSearch');
     const productDropdown = document.getElementById('productDropdown');
     const productId = document.getElementById('product_id');
@@ -691,15 +496,15 @@ document.addEventListener('DOMContentLoaded', function () {
         search = search.toLowerCase().trim();
 
         productOptions.forEach(option => {
-            const matches = option.dataset.name.toLowerCase().includes(search);
+            const matches = (option.dataset.name || '').toLowerCase().includes(search);
             option.classList.toggle('hidden', !matches);
             if (matches) found = true;
         });
 
-        noProductFound.classList.toggle('hidden', found);
+        if (noProductFound) noProductFound.classList.toggle('hidden', found);
     }
 
-    if (productSearch) {
+    if (productSearch && productDropdown) {
         productSearch.addEventListener('focus', function () {
             productDropdown.classList.remove('hidden');
             filterProducts(this.value);
@@ -743,9 +548,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // ==========================================
-    // EDIT PRODUCT SEARCHABLE DROPDOWN
-    // ==========================================
+    // EDIT PRODUCT SEARCH
     const editProductSearch = document.getElementById('editProductSearch');
     const editProductDropdown = document.getElementById('editProductDropdown');
     const editProductId = document.getElementById('edit_product_id');
@@ -760,15 +563,15 @@ document.addEventListener('DOMContentLoaded', function () {
         search = search.toLowerCase().trim();
 
         editProductOptions.forEach(option => {
-            const matches = option.dataset.name.toLowerCase().includes(search);
+            const matches = (option.dataset.name || '').toLowerCase().includes(search);
             option.classList.toggle('hidden', !matches);
             if (matches) found = true;
         });
 
-        editNoProductFound.classList.toggle('hidden', found);
+        if (editNoProductFound) editNoProductFound.classList.toggle('hidden', found);
     }
 
-    if (editProductSearch) {
+    if (editProductSearch && editProductDropdown) {
         editProductSearch.addEventListener('focus', function () {
             editProductDropdown.classList.remove('hidden');
             filterEditProducts(this.value);
@@ -808,9 +611,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // ==========================================
     // PAYMENT FIELDS
-    // ==========================================
     const paymentType = document.getElementById('payment_type');
     const paymentMethodWrapper = document.getElementById('paymentMethodWrapper');
     const paidAmountWrapper = document.getElementById('paidAmountWrapper');
@@ -828,7 +629,7 @@ document.addEventListener('DOMContentLoaded', function () {
         paidAmountWrapper.classList.toggle('hidden', type !== 'partial');
         referenceWrapper.classList.toggle('hidden', type !== 'online');
 
-        paymentMethod.required = type === 'cash' || type === 'online' || type === 'partial';
+        paymentMethod.required = ['cash', 'online', 'partial'].includes(type);
         amountReceived.required = type === 'partial';
         paymentReference.required = type === 'online';
 
@@ -841,7 +642,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (type !== 'partial') amountReceived.value = '';
         if (type !== 'online') paymentReference.value = '';
         if (type === 'cash') paymentMethod.value = 'cash';
-        if (type === 'online') paymentMethod.value = 'esewa';
+        if (type === 'online' && !paymentMethod.value) paymentMethod.value = 'esewa';
     }
 
     if (paymentType) {
@@ -850,7 +651,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 
-// Select an edit product and fill its details.
+// Fill edit product fields from selected dropdown option.
 function selectEditProduct(option) {
     document.getElementById('edit_product_id').value = option.dataset.id;
     document.getElementById('editProductSearch').value = option.dataset.name;
@@ -884,6 +685,7 @@ function openEditModal(itemId, productId, quantity, price) {
 
     if (selectedOption) {
         selectEditProduct(selectedOption);
+        document.getElementById('edit_unit_price').value = price;
     } else {
         hiddenProductId.value = '';
         searchInput.value = '';
