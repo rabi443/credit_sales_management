@@ -287,29 +287,24 @@
 
                                 <td class="p-2">
 
-                                    <select
-                                        name="items[{{ $index }}][product_id]"
-                                        required
-                                        class="product-select w-56 rounded-lg border-slate-300 text-sm"
-                                    >
+                                    <div class="product-picker relative w-64">
+                                        <input
+                                            type="hidden"
+                                            name="items[{{ $index }}][product_id]"
+                                            class="product-id"
+                                            value="{{ $selectedProduct?->id ?? '' }}"
+                                            required
+                                        >
 
-                                        <option value="">Select product</option>
-
-                                        @foreach($products as $product)
-
-                                            <option
-                                                value="{{ $product->id }}"
-                                                data-stock="{{ $product->stock }}"
-                                                data-unit="{{ $product->unit }}"
-                                                data-price="{{ $product->selling_price }}"
-                                                {{ (string) ($item['product_id'] ?? '') === (string) $product->id ? 'selected' : '' }}
-                                            >
-                                                {{ $product->name }}
-                                            </option>
-
-                                        @endforeach
-
-                                    </select>
+                                        <input
+                                            type="text"
+                                            class="product-search w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                                            placeholder="Click to view products or type to search..."
+                                            autocomplete="off"
+                                            value="{{ $selectedProduct?->name ?? '' }}"
+                                            {{ $products->isEmpty() ? 'disabled' : '' }}
+                                        >
+</div>
 
                                 </td>
 
@@ -767,88 +762,268 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
     // ==========================================
-    // PRODUCT ROW MANAGEMENT
+    // PRODUCT ROW MANAGEMENT + SEARCHABLE PICKER
     // ==========================================
 
     const body = document.getElementById('itemsBody');
-
     let rowIndex = {{ count($oldItems) }};
 
     const money = n => Number(n || 0).toFixed(2);
 
-    // Product options are copied from the first row.
-    // Every added row receives the same available products.
+    // Product data is shared by every product row.
+    const availableProducts = {{ \Illuminate\Support\Js::from(
+        $products->map(fn ($product) => [
+            'id' => (string) $product->id,
+            'name' => $product->name,
+            'stock' => (float) $product->stock,
+            'unit' => $product->unit,
+            'price' => (float) $product->selling_price,
+        ])->values()
+    ) }};
 
-    function getProductOptions() {
-
-        const firstSelect = body.querySelector('.product-select');
-
-        if (!firstSelect) {
-            return '<option value="">No products available</option>';
-        }
-
-        return firstSelect.innerHTML;
+    function productOptionMarkup(product) {
+        return `
+            <button
+                type="button"
+                class="product-option w-full border-b border-slate-100 px-3 py-2 text-left transition hover:bg-blue-50 last:border-0"
+                data-id="${escapeHtml(product.id)}"
+                data-name="${escapeHtml(product.name)}"
+                data-stock="${product.stock}"
+                data-unit="${escapeHtml(product.unit || '')}"
+                data-price="${product.price}"
+                data-search="${escapeHtml(String(product.name).toLowerCase())}"
+            >
+                <span class="block text-sm font-semibold text-slate-800">
+                    ${escapeHtml(product.name)}
+                </span>
+                <span class="block text-xs text-slate-500">
+                    Stock: ${product.stock} | Price: NPR ${money(product.price)}
+                </span>
+            </button>
+        `;
     }
 
-    // Update stock, unit and price when a product is selected.
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        })[character]);
+    }
 
-    function updateProductRow(row, fillPrice = true) {
+    function renderProductDropdown() {
+        if (!availableProducts.length) {
+            return `
+                <div class="px-3 py-3 text-center text-xs text-slate-500">
+                    No products with available stock.
+                </div>
+            `;
+        }
 
-        const select = row.querySelector('.product-select');
-        const selectedOption = select.options[select.selectedIndex];
+        return availableProducts.map(productOptionMarkup).join('') + `
+            <div class="product-no-results hidden px-3 py-3 text-center text-xs text-slate-500">
+                No matching product found.
+            </div>
+        `;
+    }
+
+    // Render the dropdown directly under document.body so the table's
+    // overflow-x-auto container cannot clip or hide the product list.
+    let activeProductPicker = null;
+    let floatingProductDropdown = document.getElementById('floatingProductDropdown');
+
+    if (!floatingProductDropdown) {
+        floatingProductDropdown = document.createElement('div');
+        floatingProductDropdown.id = 'floatingProductDropdown';
+        floatingProductDropdown.className = 'hidden overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-2xl';
+        floatingProductDropdown.style.position = 'fixed';
+        floatingProductDropdown.style.zIndex = '99999';
+        floatingProductDropdown.style.backgroundColor = '#ffffff';
+        document.body.appendChild(floatingProductDropdown);
+    }
+
+    function positionProductDropdown() {
+        if (!activeProductPicker || floatingProductDropdown.classList.contains('hidden')) return;
+
+        const searchInput = activeProductPicker.querySelector('.product-search');
+        if (!searchInput) return;
+
+        const rect = searchInput.getBoundingClientRect();
+        const gap = 4;
+        const padding = 8;
+        const below = window.innerHeight - rect.bottom - padding;
+        const above = rect.top - padding;
+        const openAbove = below < 180 && above > below;
+        const available = Math.max(100, (openAbove ? above : below) - gap);
+
+        floatingProductDropdown.style.left = `${Math.max(padding, rect.left)}px`;
+        floatingProductDropdown.style.width = `${rect.width}px`;
+        floatingProductDropdown.style.maxHeight = `${Math.min(256, available)}px`;
+
+        if (openAbove) {
+            floatingProductDropdown.style.top = 'auto';
+            floatingProductDropdown.style.bottom = `${window.innerHeight - rect.top + gap}px`;
+        } else {
+            floatingProductDropdown.style.bottom = 'auto';
+            floatingProductDropdown.style.top = `${rect.bottom + gap}px`;
+        }
+    }
+
+    function openProductDropdown(picker) {
+        if (!picker) return;
+
+        activeProductPicker = picker;
+        const searchInput = picker.querySelector('.product-search');
+
+        // Rebuild from the shared product data every time a picker opens.
+        floatingProductDropdown.innerHTML = renderProductDropdown();
+        floatingProductDropdown.classList.remove('hidden');
+        filterProductOptions(searchInput.value);
+        positionProductDropdown();
+    }
+
+    function closeProductDropdown() {
+        floatingProductDropdown.classList.add('hidden');
+        floatingProductDropdown.innerHTML = '';
+        activeProductPicker = null;
+    }
+
+    function filterProductOptions(searchValue = '') {
+        const options = floatingProductDropdown.querySelectorAll('.product-option');
+        const noResults = floatingProductDropdown.querySelector('.product-no-results');
+        const search = String(searchValue || '').toLowerCase().trim();
+        let visibleCount = 0;
+
+        options.forEach(option => {
+            const productName = (option.dataset.name || '').toLowerCase();
+            const matches = search === '' || productName.includes(search);
+            option.classList.toggle('hidden', !matches);
+            if (matches) visibleCount++;
+        });
+
+        if (noResults) {
+            noResults.classList.toggle('hidden', visibleCount > 0 || options.length === 0);
+        }
+    }
+
+    function selectProduct(picker, option) {
+        const row = picker.closest('.item-row');
+        const productIdInput = picker.querySelector('.product-id');
+        const searchInput = picker.querySelector('.product-search');
+
+        productIdInput.value = option.dataset.id;
+        searchInput.value = option.dataset.name;
+
+        row.querySelector('.available-stock').textContent = option.dataset.stock;
+        row.querySelector('.product-unit').textContent = option.dataset.unit || '-';
+
+        const quantityInput = row.querySelector('.qty');
+        quantityInput.max = option.dataset.stock;
+
+        row.querySelector('.price').value = Number(option.dataset.price || 0).toFixed(2);
+
+        calculate();
+    }
+
+    function updateProductRow(row, fillPrice = false) {
+        const picker = row.querySelector('.product-picker');
+        const productId = picker.querySelector('.product-id').value;
+        const product = availableProducts.find(item => String(item.id) === String(productId));
 
         const stockDisplay = row.querySelector('.available-stock');
         const unitDisplay = row.querySelector('.product-unit');
         const quantityInput = row.querySelector('.qty');
         const priceInput = row.querySelector('.price');
 
-        if (!select.value || !selectedOption) {
-
+        if (!product) {
             stockDisplay.textContent = '-';
             unitDisplay.textContent = '-';
-
             quantityInput.removeAttribute('max');
 
-            if (fillPrice) {
-                priceInput.value = '';
-            }
+            if (fillPrice) priceInput.value = '';
 
             calculate();
             return;
         }
 
-        const stock = parseFloat(selectedOption.dataset.stock) || 0;
-        const unit = selectedOption.dataset.unit || 'pcs';
-        const price = parseFloat(selectedOption.dataset.price) || 0;
-
-        stockDisplay.textContent = stock;
-        unitDisplay.textContent = unit;
-
-        quantityInput.max = stock;
+        stockDisplay.textContent = product.stock;
+        unitDisplay.textContent = product.unit || '-';
+        quantityInput.max = product.stock;
 
         if (fillPrice) {
-            priceInput.value = price.toFixed(2);
+            priceInput.value = Number(product.price || 0).toFixed(2);
         }
 
         calculate();
     }
 
-    // Initialize existing rows after validation redirects.
+    // Focus/click: show all products when the field is empty.
+    body.addEventListener('focusin', function (event) {
+        if (event.target.matches('.product-search')) {
+            openProductDropdown(event.target.closest('.product-picker'));
+        }
+    });
 
-    body.querySelectorAll('.item-row').forEach(row => {
+    body.addEventListener('click', function (event) {
+        if (event.target.matches('.product-search')) {
+            openProductDropdown(event.target.closest('.product-picker'));
+        }
+    });
 
-        const select = row.querySelector('.product-select');
+    // Typing filters the floating list and clears any previous selection.
+    body.addEventListener('input', function (event) {
+        if (!event.target.matches('.product-search')) return;
 
-        if (select.value) {
-            updateProductRow(row, false);
+        const picker = event.target.closest('.product-picker');
+        const row = picker.closest('.item-row');
+
+        picker.querySelector('.product-id').value = '';
+        row.querySelector('.available-stock').textContent = '-';
+        row.querySelector('.product-unit').textContent = '-';
+        row.querySelector('.qty').removeAttribute('max');
+
+        if (activeProductPicker !== picker || floatingProductDropdown.classList.contains('hidden')) {
+            openProductDropdown(picker);
         }
 
+        filterProductOptions(event.target.value);
+        positionProductDropdown();
+        calculate();
     });
+
+    // Select a product from the floating dropdown.
+    floatingProductDropdown.addEventListener('click', function (event) {
+        const option = event.target.closest('.product-option');
+        if (!option || !activeProductPicker) return;
+
+        const picker = activeProductPicker;
+        selectProduct(picker, option);
+        closeProductDropdown();
+    });
+
+    // Close only when the click is outside both the input picker and dropdown.
+    document.addEventListener('click', function (event) {
+        if (!activeProductPicker) return;
+
+        if (
+            !activeProductPicker.contains(event.target) &&
+            !floatingProductDropdown.contains(event.target)
+        ) {
+            closeProductDropdown();
+        }
+    });
+
+    // Keep the floating list aligned while the page or table scrolls.
+    window.addEventListener('scroll', positionProductDropdown, true);
+    window.addEventListener('resize', positionProductDropdown);
 
 
     // ==========================================
     // PAYMENT ELEMENTS
     // ==========================================
+
 
     const paymentType = document.getElementById('paymentType');
     const paymentMethod = document.getElementById('paymentMethod');
@@ -862,6 +1037,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const paymentInvoiceTotal = document.getElementById('paymentInvoiceTotal');
     const paymentReceived = document.getElementById('paymentReceived');
     const remainingCredit = document.getElementById('remainingCredit');
+
+
+    // Initialize existing product rows only after payment elements exist.
+    // updateProductRow() calls calculate(), which also updates payment totals.
+    body.querySelectorAll('.item-row').forEach(row => {
+        updateProductRow(row, false);
+    });
 
 
     // ==========================================
@@ -985,18 +1167,26 @@ document.addEventListener('DOMContentLoaded', function () {
     function addRow() {
 
         const tr = document.createElement('tr');
-
         tr.className = 'item-row border-b';
 
         tr.innerHTML = `
             <td class="p-2">
-                <select
-                    name="items[${rowIndex}][product_id]"
-                    required
-                    class="product-select w-56 rounded-lg border-slate-300 text-sm"
-                >
-                    ${getProductOptions()}
-                </select>
+                <div class="product-picker relative w-64">
+                    <input
+                        type="hidden"
+                        name="items[${rowIndex}][product_id]"
+                        class="product-id"
+                        required
+                    >
+
+                    <input
+                        type="text"
+                        class="product-search w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                        placeholder="Click to view products or type to search..."
+                        autocomplete="off"
+                        ${availableProducts.length ? '' : 'disabled'}
+                    >
+</div>
             </td>
 
             <td class="p-2">
@@ -1043,40 +1233,24 @@ document.addEventListener('DOMContentLoaded', function () {
         `;
 
         body.appendChild(tr);
-
         rowIndex++;
-
         calculate();
-
     }
 
     document.getElementById('addRow').addEventListener('click', addRow);
 
 
     // ==========================================
-    // PRODUCT SELECTION AND INPUT EVENTS
+    // PRODUCT ROW INPUT EVENTS
     // ==========================================
 
     body.addEventListener('change', function (event) {
-
-        if (event.target.matches('.product-select')) {
-
-            updateProductRow(
-                event.target.closest('.item-row'),
-                true
-            );
-
-        }
-
-    });
-
-    body.addEventListener('input', function (event) {
-
         if (event.target.matches('.qty, .price')) {
             calculate();
         }
-
     });
+
+
 
 
     // ==========================================
@@ -1155,7 +1329,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         for (const row of rows) {
 
-            const productSelect = row.querySelector('.product-select');
+            const productSelect = row.querySelector('.product-id');
             const quantityInput = row.querySelector('.qty');
             const quantity = parseFloat(quantityInput.value) || 0;
 
