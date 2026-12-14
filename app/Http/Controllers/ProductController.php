@@ -78,7 +78,7 @@ class ProductController extends Controller
 
             'unit' => [
                 'required',
-                'in:pcs,carton,box,pack,jar,set,mala,poka',
+                'in:pcs,carton,box,glass,jaar,set,malaa,poka,pouch,bottle,litetr,packet,kg,patta,roll,bag,dozen,ream,plate,other',
             ],
 
             'purchase_price' => ['required', 'numeric', 'gte:0'],
@@ -158,7 +158,7 @@ class ProductController extends Controller
 
             'unit' => [
                 'required',
-                'in:pcs,carton,box,pack,jar,set,mala,poka',
+                'in:pcs,carton,box,glass,jaar,set,malaa,poka,pouch,bottle,litetr,packet,kg,patta,roll,bag,dozen,ream,plate,other'
             ],
 
             'purchase_price' => ['required', 'numeric', 'gte:0'],

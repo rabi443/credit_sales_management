@@ -54,18 +54,18 @@
             </span>
         </div>
 
-        <div class="flex gap-3 overflow-x-auto pb-3">
+        <div class="flex gap-3 overflow-x-auto pb-3 items-stretch">
 
             {{-- ALL PRODUCTS --}}
             <a href="{{ route('customer.products.index', ['search' => request('search')]) }}"
-               class="flex-shrink-0 w-28 flex flex-col items-center gap-2 p-3 rounded-xl border transition
+               class="flex-shrink-0 w-36 sm:w-40 flex flex-col items-center justify-start gap-2 p-3 rounded-xl border transition
                {{ !request('category') ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-200 hover:border-indigo-400 text-gray-700' }}">
 
                 <div class="w-16 h-16 rounded-xl bg-gray-100 flex items-center justify-center overflow-hidden">
                     <span class="text-4xl">🛍️</span>
                 </div>
 
-                <span class="text-xs font-semibold text-center">
+                <span class="text-xs font-semibold text-center leading-4 w-full">
                     All Products
                 </span>
 
@@ -79,11 +79,11 @@
                         'category' => $category->id,
                         'search' => request('search')
                     ]) }}"
-                   class="flex-shrink-0 w-28 flex flex-col items-center gap-2 p-3 rounded-xl border transition
+                   class="flex-shrink-0 w-36 sm:w-40 flex flex-col items-center justify-start gap-2 p-3 rounded-xl border transition
                    {{ request('category') == $category->id ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-200 hover:border-indigo-400 text-gray-700' }}">
 
                     {{-- CATEGORY IMAGE --}}
-                    <div class="w-16 h-16 rounded-xl bg-gray-100 overflow-hidden flex items-center justify-center">
+                    <div class="w-16 h-16 rounded-xl bg-gray-100 overflow-hidden flex items-center justify-center flex-shrink-0">
 
                         @if($category->image_path)
 
@@ -134,12 +134,12 @@
                     </div>
 
                     {{-- CATEGORY NAME --}}
-                    <span class="text-xs font-semibold text-center whitespace-nowrap">
+                    <span class="text-xs font-semibold text-center leading-4 w-full break-words">
                         {{ $category->name }}
                     </span>
 
                     {{-- PRODUCT COUNT --}}
-                    <span class="text-xs text-gray-400">
+                    <span class="text-xs text-gray-400 text-center">
                         {{ $category->products_count }} items
                     </span>
 

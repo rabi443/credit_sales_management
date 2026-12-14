@@ -182,7 +182,7 @@
                                 <span class="font-semibold text-gray-800">
                                     {{ number_format((float) $product->stock, 2) }}
                                 </span>
-                                <span class="text-xs text-gray-500">PCS</span>
+                                <span class="text-xs text-gray-500">{{ $product->unit ?: '-' }}</span>
                             </td>
 
                             {{-- STATUS --}}
@@ -422,11 +422,23 @@
                     <option value="pcs">Pcs</option>
                     <option value="carton">Carton</option>
                     <option value="box">Box</option>
-                    <option value="pack">Pack</option>
-                    <option value="jar">Jar</option>
+                    <option value="glass">Glass</option>
+                    <option value="jaar">Jaar</option>
                     <option value="set">Set</option>
-                    <option value="mala">Mala</option>
+                    <option value="malaa">Malaa</option>
                     <option value="poka">Poka</option>
+                    <option value="pouch">Pouch</option>
+                    <option value="bottle">Bottle</option>
+                    <option value="litetr">Litetr</option>
+                    <option value="packet">Packet</option>
+                    <option value="kg">Kg</option>
+                    <option value="patta">Patta</option>
+                    <option value="roll">Roll</option>
+                    <option value="bag">Bag</option>
+                    <option value="dozen">Dozen</option>
+                    <option value="ream">Ream</option>
+                    <option value="plate">Plate</option>
+                    <option value="other">Other</option>
 
                 </select>
 
@@ -474,7 +486,7 @@
 
                 <div>
                     <label class="block text-sm font-medium mb-1">
-                        Stock (PCS) *
+                        Stock ({{ $product->unit ?: '-' }}) *
                     </label>
 
                     <input

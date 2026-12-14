@@ -97,28 +97,43 @@
 
             <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
 
-                <div class="md:col-span-2">
+                <div class="md:col-span-2 relative">
                     <label class="block text-sm font-medium text-gray-700 mb-1">
                         Product
                     </label>
 
-                    <select name="product_id"
-                            id="product_id"
-                            required
-                            class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                    <input type="hidden" name="product_id" id="product_id" required>
 
-                        <option value="">Select Product</option>
+                    <input type="text"
+                           id="productSearch"
+                           autocomplete="off"
+                           placeholder="Search or select a product..."
+                           @if($products->isEmpty()) disabled @endif
+                           class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+
+                    <div id="productDropdown"
+                         class="hidden absolute z-40 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
 
                         @foreach($products as $product)
-                            <option value="{{ $product->id }}"
+                            <button type="button"
+                                    class="product-option w-full text-left px-4 py-2.5 hover:bg-indigo-50 border-b border-gray-100 last:border-0"
+                                    data-id="{{ $product->id }}"
+                                    data-name="{{ $product->name }}"
                                     data-unit="{{ $product->unit }}"
                                     data-price="{{ $product->selling_price }}"
                                     data-stock="{{ $product->stock }}">
-                                {{ $product->name }} — Stock: {{ $product->stock }}
-                            </option>
+                                <div class="font-medium text-gray-800">{{ $product->name }}</div>
+                                <div class="text-xs text-gray-500">
+                                    Stock: {{ $product->stock }}
+                                    | Price: Rs. {{ number_format($product->selling_price, 2) }}
+                                </div>
+                            </button>
                         @endforeach
 
-                    </select>
+                        <div id="noProductFound" class="hidden px-4 py-3 text-sm text-gray-500 text-center">
+                            No product found.
+                        </div>
+                    </div>
 
                     @if($products->isEmpty())
                         <p class="text-sm text-red-600 mt-1">
@@ -548,36 +563,46 @@
 
             <div class="space-y-4">
 
-                <div>
+                <div class="relative">
                     <label class="block text-sm font-medium text-gray-700 mb-1">
                         Product
                     </label>
 
-                    <select name="product_id"
-                            id="edit_product_id"
-                            required
-                            class="w-full rounded-lg border-gray-300">
+                    <input type="hidden" name="product_id" id="edit_product_id" required>
+
+                    <input type="text"
+                           id="editProductSearch"
+                           autocomplete="off"
+                           placeholder="Search or select a product..."
+                           class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+
+                    <div id="editProductDropdown"
+                         class="hidden absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
 
                         @foreach($allProducts as $product)
-
-                            <option value="{{ $product->id }}"
+                            <button type="button"
+                                    class="edit-product-option w-full text-left px-4 py-2.5 hover:bg-indigo-50 border-b border-gray-100 last:border-0"
+                                    data-id="{{ $product->id }}"
+                                    data-name="{{ $product->name }}"
                                     data-unit="{{ $product->unit }}"
                                     data-price="{{ $product->selling_price }}"
                                     data-stock="{{ $product->stock }}">
-
-                                {{ $product->name }}
-
-                                @if($product->stock <= 0)
-                                    — Out of Stock
-                                @else
-                                    — Stock: {{ $product->stock }}
-                                @endif
-
-                            </option>
-
+                                <div class="font-medium text-gray-800">{{ $product->name }}</div>
+                                <div class="text-xs text-gray-500">
+                                    @if($product->stock <= 0)
+                                        <span class="text-red-600">Out of Stock</span>
+                                    @else
+                                        Stock: {{ $product->stock }}
+                                    @endif
+                                    | Price: Rs. {{ number_format($product->selling_price, 2) }}
+                                </div>
+                            </button>
                         @endforeach
 
-                    </select>
+                        <div id="editNoProductFound" class="hidden px-4 py-3 text-sm text-gray-500 text-center">
+                            No product found.
+                        </div>
+                    </div>
 
                     <p id="editAvailableStock" class="text-xs text-gray-500 mt-1"></p>
                 </div>
@@ -649,98 +674,162 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
-    // ADD PRODUCT
-    const productSelect = document.getElementById('product_id');
+    // ==========================================
+    // ADD PRODUCT SEARCHABLE DROPDOWN
+    // ==========================================
+    const productSearch = document.getElementById('productSearch');
+    const productDropdown = document.getElementById('productDropdown');
+    const productId = document.getElementById('product_id');
     const unitInput = document.getElementById('unit');
     const priceInput = document.getElementById('unit_price');
     const availableStock = document.getElementById('availableStock');
+    const productOptions = document.querySelectorAll('.product-option');
+    const noProductFound = document.getElementById('noProductFound');
 
-    if (productSelect) {
-        productSelect.addEventListener('change', function () {
+    function filterProducts(search) {
+        let found = false;
+        search = search.toLowerCase().trim();
 
-            const option = this.options[this.selectedIndex];
+        productOptions.forEach(option => {
+            const matches = option.dataset.name.toLowerCase().includes(search);
+            option.classList.toggle('hidden', !matches);
+            if (matches) found = true;
+        });
 
-            if (!option || !option.value) {
-                unitInput.value = '';
-                priceInput.value = '';
-                availableStock.textContent =
-                    'Select a product to see available stock.';
-                return;
+        noProductFound.classList.toggle('hidden', found);
+    }
+
+    if (productSearch) {
+        productSearch.addEventListener('focus', function () {
+            productDropdown.classList.remove('hidden');
+            filterProducts(this.value);
+        });
+
+        productSearch.addEventListener('input', function () {
+            productId.value = '';
+            unitInput.value = '';
+            priceInput.value = '';
+            availableStock.textContent = 'Select a product to see available stock.';
+            productDropdown.classList.remove('hidden');
+            filterProducts(this.value);
+        });
+
+        productOptions.forEach(option => {
+            option.addEventListener('click', function () {
+                productId.value = this.dataset.id;
+                productSearch.value = this.dataset.name;
+                unitInput.value = this.dataset.unit || '';
+                priceInput.value = this.dataset.price || '';
+                availableStock.textContent = 'Available stock: ' + (this.dataset.stock || '0');
+                productDropdown.classList.add('hidden');
+            });
+        });
+
+        document.addEventListener('click', function (event) {
+            if (!productSearch.contains(event.target) && !productDropdown.contains(event.target)) {
+                productDropdown.classList.add('hidden');
             }
-
-            unitInput.value = option.dataset.unit || '';
-            priceInput.value = option.dataset.price || '';
-
-            availableStock.textContent =
-                'Available stock: ' + (option.dataset.stock || '0');
         });
     }
 
-    // EDIT PRODUCT
-    const editProductSelect = document.getElementById('edit_product_id');
-
-    if (editProductSelect) {
-        editProductSelect.addEventListener('change', function () {
-            updateEditProductDetails();
+    const addProductForm = document.getElementById('addProductForm');
+    if (addProductForm) {
+        addProductForm.addEventListener('submit', function (event) {
+            if (!productId.value) {
+                event.preventDefault();
+                alert('Please select a product from the product list.');
+                productSearch.focus();
+            }
         });
     }
 
-    function updateEditProductDetails() {
+    // ==========================================
+    // EDIT PRODUCT SEARCHABLE DROPDOWN
+    // ==========================================
+    const editProductSearch = document.getElementById('editProductSearch');
+    const editProductDropdown = document.getElementById('editProductDropdown');
+    const editProductId = document.getElementById('edit_product_id');
+    const editProductOptions = document.querySelectorAll('.edit-product-option');
+    const editUnit = document.getElementById('edit_unit');
+    const editPrice = document.getElementById('edit_unit_price');
+    const editStock = document.getElementById('editAvailableStock');
+    const editNoProductFound = document.getElementById('editNoProductFound');
 
-        const option = editProductSelect.options[editProductSelect.selectedIndex];
+    function filterEditProducts(search) {
+        let found = false;
+        search = search.toLowerCase().trim();
 
-        if (!option) return;
+        editProductOptions.forEach(option => {
+            const matches = option.dataset.name.toLowerCase().includes(search);
+            option.classList.toggle('hidden', !matches);
+            if (matches) found = true;
+        });
 
-        document.getElementById('edit_unit').value =
-            option.dataset.unit || '';
-
-        document.getElementById('edit_unit_price').value =
-            option.dataset.price || '';
-
-        const stock = Number(option.dataset.stock || 0);
-
-        document.getElementById('editAvailableStock').textContent =
-            stock > 0
-                ? 'Available stock: ' + stock
-                : 'Out of Stock — this item cannot be confirmed until stock is available.';
+        editNoProductFound.classList.toggle('hidden', found);
     }
 
+    if (editProductSearch) {
+        editProductSearch.addEventListener('focus', function () {
+            editProductDropdown.classList.remove('hidden');
+            filterEditProducts(this.value);
+        });
+
+        editProductSearch.addEventListener('input', function () {
+            editProductId.value = '';
+            editUnit.value = '';
+            editPrice.value = '';
+            editStock.textContent = '';
+            editProductDropdown.classList.remove('hidden');
+            filterEditProducts(this.value);
+        });
+
+        editProductOptions.forEach(option => {
+            option.addEventListener('click', function () {
+                selectEditProduct(this);
+                editProductDropdown.classList.add('hidden');
+            });
+        });
+
+        document.addEventListener('click', function (event) {
+            if (!editProductSearch.contains(event.target) && !editProductDropdown.contains(event.target)) {
+                editProductDropdown.classList.add('hidden');
+            }
+        });
+    }
+
+    const editProductForm = document.getElementById('editProductForm');
+    if (editProductForm) {
+        editProductForm.addEventListener('submit', function (event) {
+            if (!editProductId.value) {
+                event.preventDefault();
+                alert('Please select a product from the product list.');
+                editProductSearch.focus();
+            }
+        });
+    }
+
+    // ==========================================
     // PAYMENT FIELDS
+    // ==========================================
     const paymentType = document.getElementById('payment_type');
     const paymentMethodWrapper = document.getElementById('paymentMethodWrapper');
     const paidAmountWrapper = document.getElementById('paidAmountWrapper');
     const referenceWrapper = document.getElementById('referenceWrapper');
-
     const paymentMethod = document.getElementById('payment_method');
     const amountReceived = document.getElementById('amount_received');
     const paymentReference = document.getElementById('payment_reference');
 
     function updatePaymentFields() {
-
         if (!paymentType) return;
 
         const type = paymentType.value;
 
-        paymentMethodWrapper.classList.toggle(
-            'hidden',
-            type === 'credit'
-        );
+        paymentMethodWrapper.classList.toggle('hidden', type === 'credit');
+        paidAmountWrapper.classList.toggle('hidden', type !== 'partial');
+        referenceWrapper.classList.toggle('hidden', type !== 'online');
 
-        paidAmountWrapper.classList.toggle(
-            'hidden',
-            type !== 'partial'
-        );
-
-        referenceWrapper.classList.toggle(
-            'hidden',
-            type !== 'online'
-        );
-
-        paymentMethod.required =
-            type === 'cash' || type === 'online' || type === 'partial';
-
+        paymentMethod.required = type === 'cash' || type === 'online' || type === 'partial';
         amountReceived.required = type === 'partial';
-
         paymentReference.required = type === 'online';
 
         if (type === 'credit') {
@@ -749,85 +838,79 @@ document.addEventListener('DOMContentLoaded', function () {
             paymentReference.value = '';
         }
 
-        if (type !== 'partial') {
-            amountReceived.value = '';
-        }
-
-        if (type !== 'online') {
-            paymentReference.value = '';
-        }
-
-        if (type === 'cash') {
-            paymentMethod.value = 'cash';
-        }
-
-        if (type === 'online') {
-            paymentMethod.value = 'esewa';
-        }
+        if (type !== 'partial') amountReceived.value = '';
+        if (type !== 'online') paymentReference.value = '';
+        if (type === 'cash') paymentMethod.value = 'cash';
+        if (type === 'online') paymentMethod.value = 'esewa';
     }
 
     if (paymentType) {
         paymentType.addEventListener('change', updatePaymentFields);
         updatePaymentFields();
     }
-
 });
 
+// Select an edit product and fill its details.
+function selectEditProduct(option) {
+    document.getElementById('edit_product_id').value = option.dataset.id;
+    document.getElementById('editProductSearch').value = option.dataset.name;
+    document.getElementById('edit_unit').value = option.dataset.unit || '';
+    document.getElementById('edit_unit_price').value = option.dataset.price || '';
+
+    const stock = Number(option.dataset.stock || 0);
+    document.getElementById('editAvailableStock').textContent = stock > 0
+        ? 'Available stock: ' + stock
+        : 'Out of Stock — this item cannot be confirmed until stock is available.';
+}
 
 // OPEN EDIT MODAL
 function openEditModal(itemId, productId, quantity, price) {
-
     const modal = document.getElementById('editProductModal');
     const form = document.getElementById('editProductForm');
-    const productSelect = document.getElementById('edit_product_id');
 
-    form.action =
-        '/credits/temporary-sales/{{ $temporarySale->id }}/items/' + itemId;
-
-    productSelect.value = productId || '';
+    form.action = '/credits/temporary-sales/{{ $temporarySale->id }}/items/' + itemId;
 
     document.getElementById('edit_quantity').value = quantity;
     document.getElementById('edit_unit_price').value = price;
 
-    const selectedOption =
-        productSelect.options[productSelect.selectedIndex];
+    const hiddenProductId = document.getElementById('edit_product_id');
+    const searchInput = document.getElementById('editProductSearch');
+    const options = document.querySelectorAll('.edit-product-option');
+
+    let selectedOption = null;
+    options.forEach(option => {
+        if (String(option.dataset.id) === String(productId)) selectedOption = option;
+    });
 
     if (selectedOption) {
-
-        document.getElementById('edit_unit').value =
-            selectedOption.dataset.unit || '';
-
-        const stock = Number(selectedOption.dataset.stock || 0);
-
+        selectEditProduct(selectedOption);
+    } else {
+        hiddenProductId.value = '';
+        searchInput.value = '';
+        document.getElementById('edit_unit').value = '';
         document.getElementById('editAvailableStock').textContent =
-            stock > 0
-                ? 'Available stock: ' + stock
-                : 'Out of Stock — this item cannot be confirmed until stock is available.';
+            'Product not found. Please select another product.';
     }
 
+    document.getElementById('editProductDropdown').classList.add('hidden');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
 }
 
-
 // CLOSE EDIT MODAL
 function closeEditModal() {
-
     const modal = document.getElementById('editProductModal');
-
     modal.classList.add('hidden');
     modal.classList.remove('flex');
 }
 
-
 // CLOSE MODAL WHEN CLICKING OUTSIDE
-document.getElementById('editProductModal').addEventListener('click', function (event) {
-
-    if (event.target === this) {
-        closeEditModal();
-    }
-
-});
+const editModal = document.getElementById('editProductModal');
+if (editModal) {
+    editModal.addEventListener('click', function (event) {
+        if (event.target === this) closeEditModal();
+    });
+}
 </script>
 
 @endsection
