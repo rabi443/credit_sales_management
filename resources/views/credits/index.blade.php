@@ -21,7 +21,6 @@
             </div>
         @endif
 
-
         {{-- HEADER --}}
         <div class="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 
@@ -43,32 +42,9 @@
                     Add Customer
                 </a>
 
-                {{-- <a href="{{ route('credits.products.index') }}"
-                class="inline-flex items-center gap-2 rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-700">
-                    Products
-                </a>
-
-                <a href="{{ route('credits.sales.create') }}"
-                   class="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-green-700">
-                    <span>＋</span>
-                    New Sale
-                </a>
-
-                <a href="{{ route('credits.temporary-sales.index') }}"
-                class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-600">
-
-                    + Temporary Bill
-                </a>
-
-                <a href="{{ route('credits.purchases.index') }}"
-                class="inline-flex items-center gap-2 rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-700">
-                    🛒 Purchase
-                </a> --}}
-
             </div>
 
         </div>
-
 
         {{-- SUMMARY CARDS --}}
         <div class="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -96,7 +72,6 @@
 
             </div>
 
-
             {{-- TOTAL PAID --}}
             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
 
@@ -119,7 +94,6 @@
                 </div>
 
             </div>
-
 
             {{-- OUTSTANDING --}}
             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -146,7 +120,6 @@
 
         </div>
 
-
         {{-- CUSTOMER LIST --}}
         <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
@@ -159,10 +132,10 @@
                     </h2>
 
                     <p class="mt-1 text-sm text-slate-500">
-                        {{ $customers->total() }} registered customers
+                        <span id="customerCount">{{ $customers->total() }}</span>
+                        registered customers
                     </p>
                 </div>
-
 
                 {{-- SEARCH FORM --}}
                 <form
@@ -192,37 +165,57 @@
 
                     <button
                         type="submit"
+                        id="searchButton"
                         class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
                     >
                         Search
                     </button>
 
-                    @if($search)
-                        <a
-                            href="{{ route('credits.index') }}"
-                            class="rounded-lg border border-slate-300 px-4 py-2.5 text-center text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                        >
-                            Clear
-                        </a>
-                    @endif
+                    <button
+                        type="button"
+                        id="clearSearch"
+                        class="{{ $search ? '' : 'hidden' }} rounded-lg border border-slate-300 px-4 py-2.5 text-center text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                        Clear
+                    </button>
 
                 </form>
 
             </div>
 
-
-            {{-- AUTO SEARCH MESSAGE --}}
-            <div class="border-b border-slate-100 bg-slate-50 px-5 py-2">
+            {{-- SEARCH STATUS --}}
+            <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-2">
 
                 <p class="text-xs text-slate-500">
                     Search automatically while typing.
                 </p>
 
+                <span id="searchLoading"
+                      class="hidden items-center gap-2 text-xs font-medium text-blue-600">
+                    <svg class="h-4 w-4 animate-spin"
+                         xmlns="http://www.w3.org/2000/svg"
+                         fill="none"
+                         viewBox="0 0 24 24">
+                        <circle class="opacity-25"
+                                cx="12"
+                                cy="12"
+                                r="10"
+                                stroke="currentColor"
+                                stroke-width="4">
+                        </circle>
+                        <path class="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z">
+                        </path>
+                    </svg>
+                    Searching...
+                </span>
+
             </div>
 
-
             {{-- TABLE SCROLL AREA --}}
-            <div class="max-h-[500px] overflow-auto">
+            <div id="customerTableContainer"
+                 class="max-h-[500px] overflow-auto transition-opacity duration-200">
 
                 <table class="min-w-full divide-y divide-slate-200">
 
@@ -259,18 +252,15 @@
 
                     </thead>
 
-
                     {{-- TABLE BODY --}}
-                    <tbody class="divide-y divide-slate-100 bg-white">
+                    <tbody id="customerTableBody"
+                           class="divide-y divide-slate-100 bg-white">
 
                         @forelse($customers as $customer)
 
                             @php
-
                                 $credit = (float) ($customer->total_credit ?? 0);
-
                                 $paid = (float) ($customer->total_paid ?? 0);
-
                                 $balance = $credit - $paid;
 
                                 $customerPhoto = $customer->photo
@@ -282,9 +272,7 @@
                                     ->take(2)
                                     ->map(fn($word) => strtoupper(substr($word, 0, 1)))
                                     ->implode('');
-
                             @endphp
-
 
                             <tr class="transition hover:bg-slate-50">
 
@@ -293,7 +281,6 @@
 
                                     <div class="flex items-center gap-3">
 
-                                        {{-- CLICKABLE PHOTO --}}
                                         @if($customerPhoto)
 
                                             <a
@@ -307,6 +294,7 @@
                                                 <img
                                                     src="{{ $customerPhoto }}"
                                                     alt="{{ $customer->name }}"
+                                                    loading="lazy"
                                                     class="h-11 w-11 cursor-pointer rounded-full border border-slate-200 object-cover transition hover:scale-110 hover:ring-2 hover:ring-blue-500"
                                                 >
 
@@ -320,8 +308,6 @@
 
                                         @endif
 
-
-                                        {{-- CUSTOMER DETAILS --}}
                                         <div>
 
                                             <a
@@ -341,24 +327,20 @@
 
                                 </td>
 
-
                                 {{-- PHONE --}}
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
                                     {{ $customer->phone ?: 'N/A' }}
                                 </td>
-
 
                                 {{-- TOTAL CREDIT --}}
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-slate-700">
                                     NPR {{ number_format($credit, 2) }}
                                 </td>
 
-
                                 {{-- TOTAL PAID --}}
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-green-600">
                                     NPR {{ number_format($paid, 2) }}
                                 </td>
-
 
                                 {{-- BALANCE --}}
                                 <td class="whitespace-nowrap px-5 py-4 text-right">
@@ -389,13 +371,11 @@
 
                                 </td>
 
-
                                 {{-- ACTIONS --}}
                                 <td class="whitespace-nowrap px-5 py-4">
 
                                     <div class="flex items-center justify-center gap-2">
 
-                                        {{-- VIEW --}}
                                         <a
                                             href="{{ route('credits.customers.show', $customer) }}"
                                             title="View customer ledger"
@@ -404,8 +384,6 @@
                                             View
                                         </a>
 
-
-                                        {{-- EDIT --}}
                                         <a
                                             href="{{ route('credits.customers.edit', $customer) }}"
                                             title="Edit customer"
@@ -414,39 +392,15 @@
                                             Edit
                                         </a>
 
-
-                                        {{-- DELETE --}}
-                                        {{-- <form
-                                            action="{{ route('credits.customers.destroy', $customer) }}"
-                                            method="POST"
-                                            onsubmit="return confirm('Are you sure you want to delete {{ $customer->name }}?')"
-                                        >
-
-                                            @csrf
-
-                                            @method('DELETE')
-
-                                            <button
-                                                type="submit"
-                                                title="Delete customer"
-                                                class="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
-                                            >
-                                                Delete
-                                            </button>
-
-                                        </form> --}}
-
                                     </div>
 
                                 </td>
 
                             </tr>
 
-
                         @empty
 
                             <tr>
-
                                 <td colspan="6" class="px-5 py-12 text-center">
 
                                     <div class="text-4xl">
@@ -460,30 +414,14 @@
                                     <p class="mt-1 text-sm text-slate-500">
 
                                         @if($search)
-
                                             No customers match "{{ $search }}".
-
                                         @else
-
                                             Add your first customer to get started.
-
                                         @endif
 
                                     </p>
 
-                                    @if($search)
-
-                                        <a
-                                            href="{{ route('credits.index') }}"
-                                            class="mt-4 inline-block text-sm font-semibold text-blue-600 hover:underline"
-                                        >
-                                            Clear search
-                                        </a>
-
-                                    @endif
-
                                 </td>
-
                             </tr>
 
                         @endforelse
@@ -494,17 +432,13 @@
 
             </div>
 
-
             {{-- PAGINATION --}}
-            @if($customers->hasPages())
+            <div id="customerPagination"
+                 class="border-t border-slate-200 px-5 py-4 {{ $customers->hasPages() ? '' : 'hidden' }}">
 
-                <div class="border-t border-slate-200 px-5 py-4">
+                {{ $customers->links() }}
 
-                    {{ $customers->links() }}
-
-                </div>
-
-            @endif
+            </div>
 
         </div>
 
@@ -512,48 +446,247 @@
 
 </div>
 
-
-{{-- AUTO SEARCH JAVASCRIPT --}}
+{{-- AJAX CUSTOMER SEARCH --}}
 <script>
-
 document.addEventListener('DOMContentLoaded', function () {
 
-    const searchInput = document.getElementById('customerSearch');
-
     const searchForm = document.getElementById('customerSearchForm');
+    const searchInput = document.getElementById('customerSearch');
+    const searchButton = document.getElementById('searchButton');
+    const clearButton = document.getElementById('clearSearch');
 
-    if (!searchInput || !searchForm) {
+    const tableBody = document.getElementById('customerTableBody');
+    const tableContainer = document.getElementById('customerTableContainer');
+    const paginationContainer = document.getElementById('customerPagination');
+    const customerCount = document.getElementById('customerCount');
+    const loadingIndicator = document.getElementById('searchLoading');
+
+    if (!searchForm || !searchInput || !tableBody) {
         return;
     }
 
-    let searchTimer;
+    let searchTimer = null;
+    let currentController = null;
+    let requestNumber = 0;
 
+    function setLoading(loading) {
+
+        loadingIndicator.classList.toggle('hidden', !loading);
+        loadingIndicator.classList.toggle('flex', loading);
+
+        tableContainer.classList.toggle('opacity-50', loading);
+
+        searchButton.disabled = loading;
+        searchButton.classList.toggle('opacity-60', loading);
+        searchButton.classList.toggle('cursor-not-allowed', loading);
+    }
+
+    function updateClearButton() {
+        clearButton.classList.toggle(
+            'hidden',
+            searchInput.value.trim() === ''
+        );
+    }
+
+    async function loadCustomers(url, updateHistory = true) {
+
+        const thisRequest = ++requestNumber;
+
+        // Cancel previous request if user continues typing.
+        if (currentController) {
+            currentController.abort();
+        }
+
+        currentController = new AbortController();
+
+        setLoading(true);
+
+        try {
+
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'text/html'
+                },
+                signal: currentController.signal
+            });
+
+            if (!response.ok) {
+                throw new Error('Unable to load customers.');
+            }
+
+            const html = await response.text();
+
+            // Ignore an older response.
+            if (thisRequest !== requestNumber) {
+                return;
+            }
+
+            const parser = new DOMParser();
+            const documentPage = parser.parseFromString(html, 'text/html');
+
+            const newTableBody = documentPage.getElementById('customerTableBody');
+            const newPagination = documentPage.getElementById('customerPagination');
+            const newCustomerCount = documentPage.getElementById('customerCount');
+
+            if (!newTableBody || !newPagination || !newCustomerCount) {
+                throw new Error('Customer search response is incomplete.');
+            }
+
+            // Update only the customer table body.
+            tableBody.innerHTML = newTableBody.innerHTML;
+
+            // Update pagination.
+            paginationContainer.innerHTML = newPagination.innerHTML;
+
+            paginationContainer.classList.toggle(
+                'hidden',
+                newPagination.classList.contains('hidden')
+            );
+
+            // Update total customer count.
+            customerCount.textContent = newCustomerCount.textContent;
+
+            // Update URL without refreshing the page.
+            if (updateHistory) {
+                window.history.pushState(
+                    { customerSearch: true },
+                    '',
+                    url
+                );
+            }
+
+            updateClearButton();
+
+        } catch (error) {
+
+            if (error.name !== 'AbortError') {
+                console.error(error);
+                alert('Unable to search customers. Please try again.');
+            }
+
+        } finally {
+
+            if (thisRequest === requestNumber) {
+                setLoading(false);
+            }
+
+        }
+    }
+
+    function performSearch(pageUrl = null) {
+
+        const url = new URL(
+            pageUrl || searchForm.action,
+            window.location.origin
+        );
+
+        const searchValue = searchInput.value.trim();
+
+        if (searchValue) {
+            url.searchParams.set('search', searchValue);
+        } else {
+            url.searchParams.delete('search');
+        }
+
+        // Reset to the first page for a new search.
+        if (!pageUrl) {
+            url.searchParams.delete('page');
+        }
+
+        loadCustomers(url.toString());
+    }
+
+    // Prevent normal form submission.
+    searchForm.addEventListener('submit', function (event) {
+
+        event.preventDefault();
+
+        clearTimeout(searchTimer);
+
+        performSearch();
+
+    });
+
+    // Live search while typing.
     searchInput.addEventListener('input', function () {
 
         clearTimeout(searchTimer);
 
+        updateClearButton();
+
         searchTimer = setTimeout(function () {
-
-            searchForm.requestSubmit();
-
+            performSearch();
         }, 400);
 
     });
 
-    searchInput.addEventListener('keydown', function (event) {
+    // Clear search without refreshing.
+    clearButton.addEventListener('click', function () {
 
-        if (event.key === 'Enter') {
+        clearTimeout(searchTimer);
 
-            clearTimeout(searchTimer);
+        searchInput.value = '';
 
-            searchForm.requestSubmit();
+        updateClearButton();
 
-        }
+        performSearch();
+
+        searchInput.focus();
 
     });
 
-});
+    // AJAX pagination.
+    paginationContainer.addEventListener('click', function (event) {
 
+        const link = event.target.closest('a');
+
+        if (!link) {
+            return;
+        }
+
+        const href = link.getAttribute('href');
+
+        if (!href || href === '#') {
+            return;
+        }
+
+        const url = new URL(href, window.location.origin);
+
+        if (url.origin !== window.location.origin) {
+            return;
+        }
+
+        event.preventDefault();
+
+        // Keep the current search term.
+        const searchValue = searchInput.value.trim();
+
+        if (searchValue) {
+            url.searchParams.set('search', searchValue);
+        }
+
+        loadCustomers(url.toString());
+
+    });
+
+    // Browser back and forward navigation.
+    window.addEventListener('popstate', function () {
+
+        const url = new URL(window.location.href);
+
+        searchInput.value = url.searchParams.get('search') || '';
+
+        updateClearButton();
+
+        loadCustomers(url.toString(), false);
+
+    });
+
+    updateClearButton();
+
+});
 </script>
 
 @endsection
