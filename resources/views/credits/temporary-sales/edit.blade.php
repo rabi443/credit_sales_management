@@ -94,7 +94,7 @@
                                              loading="lazy">
                                     @else
                                         <div class="w-12 h-12 shrink-0 bg-gray-100 rounded-lg flex items-center justify-center">
-                                            <span class="text-xl">📦</span>
+                                            <span class="text-xl">ðŸ“¦</span>
                                         </div>
                                     @endif
 
@@ -188,7 +188,7 @@
                                              loading="lazy">
                                     @else
                                         <div class="w-14 h-14 bg-gray-100 rounded-lg flex items-center justify-center shrink-0">
-                                            <span class="text-xl">📦</span>
+                                            <span class="text-xl">ðŸ“¦</span>
                                         </div>
                                     @endif
 
@@ -420,7 +420,7 @@
                                              loading="lazy">
                                     @else
                                         <div class="w-12 h-12 shrink-0 bg-gray-100 rounded-lg flex items-center justify-center">
-                                            <span class="text-xl">📦</span>
+                                            <span class="text-xl">ðŸ“¦</span>
                                         </div>
                                     @endif
 
@@ -661,7 +661,7 @@ function selectEditProduct(option) {
     const stock = Number(option.dataset.stock || 0);
     document.getElementById('editAvailableStock').textContent = stock > 0
         ? 'Available stock: ' + stock
-        : 'Out of Stock — this item cannot be confirmed until stock is available.';
+        : 'Out of Stock â€” this item cannot be confirmed until stock is available.';
 }
 
 // OPEN EDIT MODAL

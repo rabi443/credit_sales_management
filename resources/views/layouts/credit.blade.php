@@ -20,6 +20,7 @@
         $purchaseActive = request()->routeIs('credits.purchases.*');
         $productsActive = request()->routeIs('credits.products.*');
         $categoriesActive = request()->routeIs('credits.categories.*');
+        $dailyRecordsActive = request()->routeIs('credits.daily-records.*');
 
         $activeClass = 'bg-blue-600 text-white font-semibold';
         $normalClass = 'text-slate-200 hover:bg-slate-800 hover:text-white';
@@ -74,6 +75,11 @@
                     Temporary Sales
                 </a>
 
+                <a href="{{ route('credits.daily-records.index') }}"
+                   class="rounded-lg px-3 py-2 transition {{ $dailyRecordsActive ? $activeClass : $normalClass }}">
+                    Daily Records
+                </a>
+                
                 {{-- DESKTOP PROFILE DROPDOWN --}}
                 @auth
                     <div class="relative ml-2 group">
@@ -206,6 +212,15 @@
                     Temporary Sales
 
                     @if($temporarySalesActive)
+                        <span class="float-right text-xs">● Active</span>
+                    @endif
+                </a>
+
+                <a href="{{ route('credits.daily-records.index') }}"
+                   class="rounded-lg px-3 py-3 transition {{ $dailyRecordsActive ? $activeClass : $normalClass }}">
+                    Daily Records
+
+                    @if($dailyRecordsActive)
                         <span class="float-right text-xs">● Active</span>
                     @endif
                 </a>

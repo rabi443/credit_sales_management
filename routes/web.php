@@ -21,6 +21,8 @@ use App\Http\Controllers\TemporaryPurchaseController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CategoryController;
 
+use App\Http\Controllers\DailyCashRecordController;
+
 
 // ==========================================
 // ADMIN AUTHENTICATION
@@ -325,6 +327,16 @@ Route::middleware('auth')
                     ->name('destroy');
 
             });
+
+        // ======================================
+        // Daily Cash Records
+        // ======================================
+        
+        Route::get('/daily-records', [DailyCashRecordController::class, 'index'])
+            ->name('daily-records.index');
+
+        Route::post('/daily-records', [DailyCashRecordController::class, 'store'])
+            ->name('daily-records.store');
 
     });
 
